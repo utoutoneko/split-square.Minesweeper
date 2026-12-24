@@ -1,0 +1,2525 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SPLIT RING — 1-4 Distance Puzzle</title>
+<style>
+  :root {
+    --bg: #f4f2ec;
+    --bg-dot: rgba(45, 42, 38, 0.08);
+    --surface: #fbfaf7;
+    --surface-2: #ece8de;
+    --ink: #1e1d1b;
+    --muted: #68645c;
+    --line: #2d2a26;
+    --line-soft: rgba(45, 42, 38, 0.22);
+    --accent: #c83e2b;
+    --accent-2: #25598a;
+    --ok: #266b47;
+    --shadow: 3px 3px 0 #1e1d1b;
+    --cell-closed: #e3dfd3;
+    --cell-open: #fcfbf8;
+    --cell-hover: #d8d2c3;
+  }
+
+  body.theme-lcd {
+    --bg: #9bbc0f;
+    --bg-dot: rgba(15, 56, 15, 0.14);
+    --surface: #a9c724;
+    --surface-2: #8bac0f;
+    --ink: #0f380f;
+    --muted: #306230;
+    --line: #0f380f;
+    --line-soft: rgba(15, 56, 15, 0.35);
+    --accent: #0f380f;
+    --accent-2: #1c4c1c;
+    --ok: #0f380f;
+    --shadow: 3px 3px 0 #0f380f;
+    --cell-closed: #8bac0f;
+    --cell-open: #9bbc0f;
+    --cell-hover: #7c9c0a;
+  }
+
+  body.theme-blueprint {
+    --bg: #0a1220;
+    --bg-dot: rgba(125, 211, 252, 0.11);
+    --surface: #0f1b2e;
+    --surface-2: #15253f;
+    --ink: #e2f1ff;
+    --muted: #7da0c4;
+    --line: #67b7dc;
+    --line-soft: rgba(103, 183, 220, 0.25);
+    --accent: #ff6b6b;
+    --accent-2: #38bdf8;
+    --ok: #4ade80;
+    --shadow: 3px 3px 0 #050912;
+    --cell-closed: #132238;
+    --cell-open: #0c1626;
+    --cell-hover: #1d3252;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100dvh;
+    background-color: var(--bg);
+    background-image:
+      linear-gradient(to right, var(--bg-dot) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--bg-dot) 1px, transparent 1px);
+    background-size: 16px 16px;
+    color: var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Hiragino Kaku Gothic ProN", "Yu Gothic", monospace;
+    overflow-x: hidden;
+  }
+
+  a {
+    color: var(--accent-2);
+    word-break: break-all;
+  }
+
+  .app {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 10px 12px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .box {
+    background: var(--surface);
+    border: 2px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+
+  header {
+    padding: 8px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .brand-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .brand-title {
+    margin: 0;
+    font-size: clamp(1.05rem, 3vw, 1.45rem);
+    letter-spacing: 0.1em;
+    font-weight: 800;
+  }
+
+  .brand-sub {
+    font-size: 0.7rem;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .top-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  button, select, input[type="number"], input[type="text"], textarea {
+    font-family: inherit;
+    color: var(--ink);
+    background: var(--surface-2);
+    border: 2px solid var(--line);
+    font-size: 0.76rem;
+  }
+
+  button, a.btn-link {
+    display: inline-block;
+    text-decoration: none;
+    padding: 5px 9px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 2px 2px 0 var(--line);
+    transition: transform 0.05s ease, background 0.12s ease;
+    font-family: inherit;
+    color: var(--ink);
+    background: var(--surface-2);
+    border: 2px solid var(--line);
+    font-size: 0.76rem;
+  }
+
+  button:hover:not(:disabled), a.btn-link:hover { background: var(--cell-hover); }
+  button:active:not(:disabled), a.btn-link:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--line); }
+  button:disabled { opacity: 0.42; cursor: not-allowed; }
+  button.primary, a.btn-link.primary { border-color: var(--accent); color: var(--accent); }
+  button.active-toggle { background: var(--line); color: var(--surface); }
+
+  .hud {
+    padding: 7px 10px;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+    text-align: center;
+  }
+  @media (max-width: 860px) { .hud { grid-template-columns: repeat(4, 1fr); } }
+  @media (max-width: 520px) { .hud { grid-template-columns: repeat(2, 1fr); } }
+
+  .hud-item {
+    background: rgba(0, 0, 0, 0.04);
+    border: 1px solid var(--line-soft);
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .hud-k { font-size: 0.62rem; color: var(--muted); }
+  .hud-v { font-size: 0.86rem; font-weight: 800; }
+  .hud-v.danger { color: var(--accent); }
+  .hud-v.good { color: var(--ok); }
+
+  .toolbar {
+    padding: 7px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.74rem;
+  }
+  .tool-group { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+
+  .stage-grid {
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) 290px;
+    gap: 10px;
+    align-items: start;
+  }
+  @media (max-width: 880px) { .stage-grid { grid-template-columns: 1fr; } }
+
+  .board-card { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+
+  .viewport-wrap {
+    position: relative;
+    width: 100%;
+    height: min(66vh, 560px);
+    background: var(--bg);
+    border: 2px solid var(--line);
+  }
+
+  .viewport-box {
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-overflow-scrolling: touch;
+  }
+  .viewport-box.align-left {
+    justify-content: flex-start;
+    align-items: flex-start;
+  }
+
+  canvas#boardCanvas {
+    display: block;
+    image-rendering: pixelated;
+    cursor: grab;
+    touch-action: none;
+    flex-shrink: 0;
+  }
+  canvas#boardCanvas.dragging { cursor: grabbing; }
+
+  .minimap-wrap {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: var(--surface);
+    border: 2px solid var(--line);
+    padding: 4px;
+    box-shadow: 2px 2px 0 var(--line);
+    cursor: pointer;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .minimap-wrap.hidden { display: none; }
+  canvas#minimapCanvas { display: block; width: 104px; height: 104px; image-rendering: pixelated; touch-action: none; }
+  .minimap-caption { font-size: 0.58rem; color: var(--muted); text-align: center; }
+
+  .loupe-box {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    background: var(--surface);
+    border: 2px solid var(--line);
+    padding: 6px 8px;
+    font-size: 0.7rem;
+    box-shadow: 2px 2px 0 var(--line);
+    pointer-events: none;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .loupe-box.hidden { display: none; }
+  canvas#loupeCanvas {
+    display: block;
+    width: 66px;
+    height: 66px;
+    border: 1px solid var(--line);
+    image-rendering: pixelated;
+    flex-shrink: 0;
+  }
+
+  .ui-secret-bomb {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    background: var(--accent);
+    border: 1px solid var(--line);
+    cursor: pointer;
+    vertical-align: middle;
+    opacity: 0.36;
+  }
+  .ui-secret-bomb:hover { opacity: 0.9; }
+
+  .side-col { display: flex; flex-direction: column; gap: 10px; }
+  .panel { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    border-bottom: 1px dashed var(--line-soft);
+    padding-bottom: 5px;
+  }
+
+  .log-list {
+    max-height: 170px;
+    overflow-y: auto;
+    font-size: 0.7rem;
+    line-height: 1.45;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .log-line { padding: 2px 4px; border-bottom: 1px dotted var(--line-soft); }
+
+  .memo-tabs { display: flex; gap: 4px; }
+  textarea#memoArea, textarea#postTemplateArea {
+    width: 100%;
+    padding: 7px;
+    resize: vertical;
+    line-height: 1.45;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  textarea#memoArea { min-height: 120px; }
+  textarea#postTemplateArea { min-height: 76px; font-size: 0.72rem; }
+
+  .md-preview {
+    min-height: 120px;
+    max-height: 200px;
+    overflow-y: auto;
+    padding: 7px;
+    background: rgba(0, 0, 0, 0.04);
+    border: 1px solid var(--line-soft);
+    font-size: 0.74rem;
+    line-height: 1.5;
+  }
+
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    z-index: 80;
+  }
+  .modal-bg.open { display: flex; }
+
+  .modal-card {
+    position: relative;
+    background: var(--surface);
+    border: 2px solid var(--line);
+    box-shadow: 6px 6px 0 var(--line);
+    width: 100%;
+    max-width: 760px;
+    max-height: 88dvh;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .modal-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid var(--line);
+    padding-bottom: 6px;
+  }
+  .modal-title-row h2 { margin: 0; font-size: 1rem; }
+
+  .setting-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+  .setting-item {
+    background: rgba(0, 0, 0, 0.03);
+    border: 1px solid var(--line-soft);
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.74rem;
+  }
+  .setting-item label { font-weight: 700; }
+
+  .slot-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 7px 8px;
+    border: 1px solid var(--line);
+    background: rgba(0, 0, 0, 0.03);
+    font-size: 0.72rem;
+  }
+
+  .guide-body { font-size: 0.76rem; line-height: 1.65; display: flex; flex-direction: column; gap: 8px; }
+  .guide-body h3 { margin: 6px 0 2px; font-size: 0.86rem; border-bottom: 1px dashed var(--line-soft); padding-bottom: 2px; }
+  .changelog-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+
+  .calib-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--line);
+    color: var(--surface);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    z-index: 120;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+  }
+  .calib-overlay.active { display: flex; }
+  .calib-bar { width: min(280px, 75vw); height: 14px; border: 2px solid var(--surface); padding: 2px; }
+  .calib-fill { height: 100%; width: 0%; background: var(--surface); transition: width 0.28s steps(6); }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="calibOverlay" class="calib-overlay" aria-hidden="true">
+  <div id="calibText">RECALIBRATING NOTE // 01</div>
+  <div class="calib-bar"><div id="calibFill" class="calib-fill"></div></div>
+  <div style="font-size:0.7rem;opacity:0.85;">DOT MATRIX &amp; INK ALIGNMENT...</div>
+</div>
+
+<div class="app">
+  <header class="box">
+    <div class="brand-wrap">
+      <h1 id="brandTitle" class="brand-title">SPLIT RING</h1>
+      <span id="brandSub" class="brand-sub" title="Tap repeatedly or enter secret command">1-4 SPLIT // SHORTEST DISTANCE PUZZLE</span>
+    </div>
+    <div class="top-btns">
+      <button id="btnNewBoard" type="button" class="primary">新規盤面</button>
+      <button id="btnOpenSlots" type="button">お気に入り・セーブ</button>
+      <button id="btnOpenGuide" type="button">遊び方ガイド</button>
+      <button id="btnOpenGrimoire" type="button" class="hidden">隠し攻略本</button>
+      <button id="btnOpenCredits" type="button">クレジット・更新履歴</button>
+      <button id="btnOpenSettings" type="button">設定</button>
+    </div>
+  </header>
+
+  <section class="hud box" aria-label="Status HUD">
+    <div class="hud-item"><span class="hud-k" data-i18n="hudMode">MODE / GOAL</span><span id="hudMode" class="hud-v">CLEAR</span></div>
+    <div class="hud-item"><span class="hud-k" data-i18n="hudBoard">BOARD</span><span id="hudBoard" class="hud-v">12x12</span></div>
+    <div class="hud-item"><span class="hud-k" data-i18n="hudHp">HP / MISS</span><span id="hudHp" class="hud-v danger">3 (0)</span></div>
+    <div class="hud-item"><span class="hud-k" data-i18n="hudHazards">HAZARDS</span><span id="hudHazards" class="hud-v danger">20</span></div>
+    <div class="hud-item"><span class="hud-k" data-i18n="hudFlags">FLAGS</span><span id="hudFlags" class="hud-v">0</span></div>
+    <div class="hud-item"><span class="hud-k" data-i18n="hudSafe">SAFE LEFT</span><span id="hudSafe" class="hud-v good">0</span></div>
+    <div class="hud-item"><span class="hud-k" data-i18n="hudTime">TIME</span><span id="hudTime" class="hud-v">00:00</span></div>
+  </section>
+
+  <div class="toolbar box">
+    <div class="tool-group">
+      <button id="toolOpen" type="button" class="active-toggle">開く [OPEN]</button>
+      <button id="toolFlag" type="button">旗 [FLAG]</button>
+      <button id="toolChord" type="button">周囲一括 [CHORD]</button>
+    </div>
+    <div class="tool-group">
+      <span data-i18n="alignLabel">配置:</span>
+      <button id="alignCenter" type="button" class="active-toggle">中央</button>
+      <button id="alignLeft" type="button">左寄</button>
+      <button id="zoomOut" type="button">-</button>
+      <span id="zoomLabel" style="min-width:42px;text-align:center;font-weight:700;">100%</span>
+      <button id="zoomIn" type="button">+</button>
+      <button id="zoomFit" type="button">フィット</button>
+      <button id="btnCenterView" type="button" title="中央へ移動">中心</button>
+    </div>
+  </div>
+
+  <div class="stage-grid">
+    <main class="board-card box">
+      <div class="viewport-wrap">
+        <div id="minimapWrap" class="minimap-wrap" title="クリック/ドラッグで視点移動">
+          <canvas id="minimapCanvas" width="104" height="104"></canvas>
+          <span class="minimap-caption">MAP JUMP</span>
+        </div>
+        <div id="viewportBox" class="viewport-box">
+          <canvas id="boardCanvas" width="408" height="408"></canvas>
+        </div>
+        <div id="loupeBox" class="loupe-box hidden">
+          <canvas id="loupeCanvas" width="66" height="66"></canvas>
+          <div>
+            <div id="loupeCoord" style="font-weight:800;">(-, -)</div>
+            <div id="loupeDetail" style="color:var(--muted);">未選択</div>
+          </div>
+        </div>
+      </div>
+      <div id="statusBanner" style="font-size:0.74rem;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+        <span id="bannerMsg">ドラッグで盤面移動・タップ/クリックで操作。数字は近い順の最短マス距離です。</span>
+        <span id="secretBadge" style="color:var(--accent);font-weight:700;"></span>
+      </div>
+    </main>
+
+    <aside class="side-col">
+      <section id="logPanel" class="panel box">
+        <div class="panel-head">
+          <span data-i18n="logTitle">アクションログ</span>
+          <div style="display:flex;gap:4px;">
+            <button id="btnCopyLog" type="button" style="padding:2px 6px;font-size:0.65rem;">コピー</button>
+            <button id="btnClearLog" type="button" style="padding:2px 6px;font-size:0.65rem;">消去</button>
+          </div>
+        </div>
+        <div id="logList" class="log-list"></div>
+      </section>
+
+      <section class="panel box">
+        <div class="panel-head">
+          <span data-i18n="memoTitle">ノート・メモ帳</span>
+          <div class="memo-tabs">
+            <button id="tabMemoText" type="button" class="active-toggle" style="padding:2px 7px;font-size:0.65rem;">TEXT</button>
+            <button id="tabMemoMd" type="button" style="padding:2px 7px;font-size:0.65rem;">MARKDOWN</button>
+          </div>
+        </div>
+        <textarea id="memoArea" placeholder="推理メモや候補座標を自由に記録..."></textarea>
+        <div id="memoMdPreview" class="md-preview hidden"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="btnCopyMemo" type="button" style="font-size:0.68rem;">コピー</button>
+          <button id="btnDownloadMemo" type="button" style="font-size:0.68rem;">書き出し</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<!-- 設定モーダル -->
+<div id="settingsModal" class="modal-bg" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="modal-card">
+    <div class="modal-title-row">
+      <h2 id="settingsTitle">設定（RULES / VISUAL / HELPER / LANG）</h2>
+      <button id="closeSettings" type="button">閉じる</button>
+    </div>
+
+    <!-- 製作者モード（utoutonek0 入力時のみ表示） -->
+    <div id="creatorModeBox" class="setting-item hidden" style="border-color:var(--ok);background:rgba(38,107,71,0.08);">
+      <label style="color:var(--ok);">製作者モード（DEV / utoutonek0）— 全隠し要素・検証オプション</label>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;align-items:center;">
+        <label style="font-weight:400;"><input id="optDevXray" type="checkbox"> 危険マス透視オーバーレイ</label>
+        <label style="font-weight:400;"><input id="optDevGod" type="checkbox"> 無敵（HP減らない）</label>
+        <button id="btnDevUnlockAll" type="button" class="primary">隠し要素を全開放</button>
+        <button id="btnDevInstantWin" type="button">即クリア検証</button>
+      </div>
+    </div>
+
+    <!-- 第一段階（100×100クリアで解放）：最難関プリセット群 -->
+    <div id="abyssPresetsBox" class="setting-item hidden" style="border-color:var(--accent);">
+      <label style="color:var(--accent);">最難関プリセット（第一段階・100×100クリアで解放）</label>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">
+        <button id="btnPresetAbyss1" type="button" class="primary">最難関A：4方向×1分割×重複なし</button>
+        <button id="btnPresetAbyss2" type="button" class="primary">最難関B：HP1×ミス無かったこと×旗保護なし</button>
+        <button id="btnPresetAbyss3" type="button" class="primary">最難関C：高密度35%×補助OFF×100×100</button>
+      </div>
+    </div>
+
+    <!-- 第二段階（第一段階後に挑戦・達成でクラシック解放）：5つの隠しボム×各10回 -->
+    <div id="stage2HuntBox" class="setting-item hidden" style="border-color:var(--accent-2);">
+      <label style="color:var(--accent-2);">第二段階：隠しボム5つを各10回クリック（達成でクラシック解放）</label>
+      <div id="stage2ProgressText" style="font-size:0.7rem;color:var(--muted);">
+        #1 盤面右上端 / #2 盤面左下端 / #3 盤面右下端 / #4 メモ帳タブ切替で現れるUIボム / #5 クレジット画面最下部のUIボム
+      </div>
+    </div>
+
+    <div class="setting-grid">
+      <div class="setting-item">
+        <label for="optLang">言語 / LANGUAGE / ネタ言語</label>
+        <select id="optLang">
+          <option value="ja">日本語</option>
+          <option value="en">English</option>
+          <option value="ko">한국어</option>
+          <option value="zh">中文</option>
+          <option value="binary">2進数 (BINARY 0/1)</option>
+          <option value="hex">16進数 (HEX)</option>
+          <option value="morse">モールス信号 (MORSE . / -)</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="optTitle">タイトル表記（5種）</label>
+        <select id="optTitle">
+          <option value="SPLIT RING">SPLIT RING</option>
+          <option value="NEAR 1-4">NEAR 1-4</option>
+          <option value="QUAD DIST">QUAD DIST</option>
+          <option value="1TO4 MINE">1TO4 MINE</option>
+          <option value="NOTE // 1-4">NOTE // 1-4</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="optTheme">見た目テーマ（3種・ローディング演出有）</label>
+        <select id="optTheme">
+          <option value="grid">GRID NOTE（方眼ノート）</option>
+          <option value="lcd">MONOCHROME LCD（レトロ液晶）</option>
+          <option value="blueprint">BLUEPRINT（青写真・黒端末）</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="optGoal">ゴール／モード</label>
+        <select id="optGoal">
+          <option value="clear">クリア（安全マス全開放）</option>
+          <option value="flag">フラッグ特定（全危険マーキング）</option>
+          <option value="endless">エンドレス（連続突破）</option>
+          <option id="optClassicOption" value="classic" class="hidden">クラシック（周囲危険個数・第二段階達成で解放）</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="optMetric">距離・計測方式</label>
+        <select id="optMetric">
+          <option value="chebyshev">最短距離：8方向（チェビシェフ）</option>
+          <option value="manhattan">最短距離：4方向（マンハッタン）</option>
+          <option value="classic_count">周囲危険個数（半径指定）</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="optRadius">周囲危険個数の半径（1〜10）</label>
+        <select id="optRadius">
+          <option value="1">半径 1</option><option value="2">半径 2</option><option value="3">半径 3</option>
+          <option value="4">半径 4</option><option value="5">半径 5</option><option value="6">半径 6</option>
+          <option value="7">半径 7</option><option value="8">半径 8</option><option value="9">半径 9</option>
+          <option value="10">半径 10</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="optSplitCount">分割枠数（1・2・3・4）</label>
+        <select id="optSplitCount">
+          <option value="1">1分割</option><option value="2">2分割</option>
+          <option value="3">3分割</option><option value="4" selected>4分割</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="optDuplicate">同一距離の重複扱い</label>
+        <select id="optDuplicate">
+          <option value="allow">重複あり（例: 1, 1, 2, 3）</option>
+          <option value="unique">重複なし（例: 1, 2, 3, 4）</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="optSplitLayout">1マス内の分割レイアウト</label>
+        <select id="optSplitLayout">
+          <option value="quad">2×2 ノート区画</option>
+          <option value="row">横並び整列</option>
+          <option value="grad">距離グラデーション</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="optHpMax">初期HP（1〜5）</label>
+        <select id="optHpMax">
+          <option value="1">HP 1（一発アウト・ハード）</option>
+          <option value="2">HP 2</option>
+          <option value="3" selected>HP 3（標準）</option>
+          <option value="4">HP 4</option>
+          <option value="5">HP 5（練習・余裕）</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="optMistakeMode">危険マスを踏んだ時の表示</label>
+        <select id="optMistakeMode">
+          <option value="cross">バツ（×）で残す</option>
+          <option value="ignore">無かったことにする（ミス数・HPのみ）</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="optFlagProtect">フラッグマスの押下可否</label>
+        <select id="optFlagProtect">
+          <option value="protect">押せない（旗マス保護ON）</option>
+          <option value="allow">押せる（旗マスでも開ける）</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="optFlagStyle">フラッグの表記</label>
+        <select id="optFlagStyle">
+          <option value="icon">ドット旗アイコン</option>
+          <option value="text">文字 F</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="optZeroFlood">周囲0マスの隣接一括開放</label>
+        <select id="optZeroFlood">
+          <option value="on">一気に開く（ON）</option>
+          <option value="off">1マスずつ開く（OFF）</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="optSizePreset">盤面サイズ（カスタム最大100×100）</label>
+        <select id="optSizePreset">
+          <option value="5x5">5×5</option><option value="8x8">8×8</option>
+          <option value="12x12" selected>12×12</option><option value="16x16">16×16</option>
+          <option value="24x24">24×24</option><option value="custom">カスタム（4〜100）</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label>カスタム幅・高さ（4〜100）＆密度%</label>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <input id="optCustomW" type="number" min="4" max="100" value="30" style="width:58px;padding:3px;">
+          <span>×</span>
+          <input id="optCustomH" type="number" min="4" max="100" value="30" style="width:58px;padding:3px;">
+          <input id="optDensity" type="number" min="5" max="45" value="16" style="width:52px;padding:3px;">
+          <span>%</span>
+        </div>
+      </div>
+
+      <div class="setting-item">
+        <label>補助・サウンド</label>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;">
+          <label style="font-weight:400;"><input id="optSound" type="checkbox" checked> 効果音</label>
+          <label style="font-weight:400;"><input id="optRingGuide" type="checkbox" checked> 距離リング</label>
+          <label style="font-weight:400;"><input id="optLoupe" type="checkbox" checked> 拡大ルーペ</label>
+          <label style="font-weight:400;"><input id="optMinimap" type="checkbox" checked> ミニマップ</label>
+          <label style="font-weight:400;"><input id="optShowLog" type="checkbox" checked> ログ</label>
+          <label style="font-weight:400;"><input id="optSafeChord" type="checkbox" checked> 周囲一括</label>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button id="btnApplySettings" type="button" class="primary">設定を適用して新規盤面</button>
+    </div>
+  </div>
+</div>
+
+<!-- お気に入り（最大5）＆ セーブデータ（3枠・書き出し/読み込み対応）モーダル -->
+<div id="slotsModal" class="modal-bg" role="dialog" aria-modal="true" aria-labelledby="slotsTitle">
+  <div class="modal-card">
+    <div class="modal-title-row">
+      <h2 id="slotsTitle">お気に入り選択肢（最大5）＆ セーブデータ（3枠・入出力）</h2>
+      <button id="closeSlots" type="button">閉じる</button>
+    </div>
+
+    <div style="font-size:0.78rem;font-weight:800;">お気に入り選択肢プリセット（最大5個）</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <input id="favNameInput" type="text" placeholder="プリセット名" style="flex:1;min-width:160px;padding:5px;">
+      <button id="btnSaveFav" type="button" class="primary">現在の選択肢を保存</button>
+    </div>
+    <div id="favList"></div>
+
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;">
+      <div style="font-size:0.78rem;font-weight:800;">セーブデータスロット（3枠）＆ ファイル書き出し・読み込み</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button id="btnExportSaveFile" type="button">セーブデータ書き出し (.json)</button>
+        <button id="btnImportSaveFile" type="button">セーブデータ読み込み (.json)</button>
+        <input id="importSaveInput" type="file" accept=".json,application/json" class="hidden">
+      </div>
+    </div>
+    <div id="saveList"></div>
+  </div>
+</div>
+
+<!-- 遊び方ガイドモーダル -->
+<div id="guideModal" class="modal-bg" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+  <div class="modal-card">
+    <div class="modal-title-row">
+      <h2 id="guideTitle">遊び方ガイド</h2>
+      <button id="closeGuide" type="button">閉じる</button>
+    </div>
+    <div class="guide-body">
+      <h3>1. 基本ルール（1〜4分割＋近い順の最短マス距離）</h3>
+      <p>安全マスを開けると、危険マスまでの最短マス距離が<strong>近い順（昇順）</strong>に表示されます。1手目は必ず安全です。</p>
+      <h3>2. 100×100盤面での移動・見やすさのコツ</h3>
+      <p>盤面をドラッグして移動でき、右上の<strong>ミニマップ</strong>をクリックまたはドラッグすると広大な盤面でも一気に目的の場所へジャンプできます。左下の<strong>拡大ルーペ</strong>にはカーソル／指周辺の拡大盤面が表示されるため、縮小表示でも細部を確認しやすくなっています。</p>
+      <h3>3. 距離の数え方・分割設定・言語</h3>
+      <p><strong>8方向（チェビシェフ）</strong>は縦・横・斜めを1歩、<strong>4方向（マンハッタン）</strong>は縦・横のみを1歩として数えます。分割数（1〜4）、同一距離の重複あり／なし、1マス内レイアウト（2×2／横並び／グラデーション）、言語（多言語＋2進数／16進数／モールス信号）を自由に切り替えられます。</p>
+      <h3>4. HP・ミス時表示・フラッグ・段階的解放</h3>
+      <p>初期HP（1〜5）が0になるとゲームオーバーです。100×100クリアで<strong>第一段階</strong>が解放され、その後に挑める<strong>第二段階</strong>（5つの隠しボムを各10回クリック）を達成するとクラシックモードが解放されます。さらに隠しコマンドで<strong>第三段階（隠し攻略本）</strong>が開きます。</p>
+    </div>
+  </div>
+</div>
+
+<!-- 隠し攻略本モーダル（第三段階・隠しコマンド解放） -->
+<div id="grimoireModal" class="modal-bg" role="dialog" aria-modal="true" aria-labelledby="grimoireTitle">
+  <div class="modal-card">
+    <div class="modal-title-row">
+      <h2 id="grimoireTitle">隠し攻略本（第三段階・秘匿メモ）</h2>
+      <button id="closeGrimoire" type="button">閉じる</button>
+    </div>
+    <div class="guide-body">
+      <h3>1. 1分割×重複なし×4方向の絞り込み</h3>
+      <p>最短距離 <code>d</code> のみが表示される場合、マンハッタン距離 <code>d</code> 上に危険が存在し、<code>d</code> 未満には危険が存在しません。複数マスのひし形境界の重なりから絞り込みます。</p>
+      <h3>2. 第二段階（5つの隠しボム×各10回）の頓智</h3>
+      <p>第一段階（100×100クリア）後に5つの隠しボムが潜みます。盤面の極端な端・隅の座標（<code>row=0, col=cols-1</code> / <code>row=rows-1, col=0</code> / <code>row=rows-1, col=cols-1</code>）だけでなく、メモ帳タブの切り替えやクレジット画面の操作・スクロールの果てに潜むUIボムを見つけて各10回押すと、クラシックモードが解放されます。</p>
+      <h3>3. 「無かったことにする」運用</h3>
+      <p>ミス時表示を「無かったことにする」にすると踏んだ危険マスが盤面に残らないため、距離情報が変化し続けます。</p>
+    </div>
+  </div>
+</div>
+
+<!-- クレジット・既作案内・アップデートログ・ポスト誘導モーダル -->
+<div id="creditsModal" class="modal-bg" role="dialog" aria-modal="true" aria-labelledby="creditsTitle">
+  <div class="modal-card">
+    <div class="modal-title-row">
+      <h2 id="creditsTitle">クレジット・既作案内・アップデートログ・ポスト誘導</h2>
+      <button id="closeCredits" type="button">閉じる</button>
+    </div>
+    <div class="guide-body">
+      <h3>制作・開発クレジット</h3>
+      <p>
+        <strong>ゲームアイデア・企画・ルール設計：</strong> 制作者本人（utoutoneko / utoutonek0）<br>
+        <strong>制作・開発：</strong> AI（Gemini）と共同制作・実装・調整
+      </p>
+
+      <h3>ポストへの誘導（Bluesky / その他SNS・共有）</h3>
+      <p>現在のプレイ状況や感想をそのままポストできるように文面を作成できます（X以外でもコピーしてどこへでも投稿できます）。</p>
+      <textarea id="postTemplateArea" readonly></textarea>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+        <button id="btnRefreshPostText" type="button">現在の状況で文面更新</button>
+        <button id="btnCopyPostText" type="button" class="primary">ポスト文面をコピー</button>
+        <a id="btnBlueskyCompose" class="btn-link" href="https://bsky.app/intent/compose" target="_blank" rel="noopener noreferrer">Blueskyでポストを開く</a>
+      </div>
+
+      <h3>作者SNS</h3>
+      <p>
+        ・Bluesky：<a href="https://bsky.app/profile/utoutonek0.bsky.social" target="_blank" rel="noopener noreferrer">https://bsky.app/profile/utoutonek0.bsky.social</a><br>
+        ・YouTube：<a href="https://www.youtube.com/@utoutoneko" target="_blank" rel="noopener noreferrer">https://www.youtube.com/@utoutoneko</a>
+      </p>
+
+      <h3>既作・関連作品のご案内</h3>
+      <p>
+        ・公式サイト（my-official）：<a href="https://utoutoneko.github.io/my-official/" target="_blank" rel="noopener noreferrer">https://utoutoneko.github.io/my-official/</a>
+      </p>
+
+      <h3>細分化アップデートログ</h3>
+      <ul class="changelog-list">
+        <li><strong>v4.2（100×100移動＆見やすさ強化）：</strong> 拡大ルーペ内に周囲拡大キャンバスを追加し、ミニマップのドラッグジャンプおよび「中心」移動ボタンを追加して100×100盤面の視認性と移動性を強化。</li>
+        <li><strong>v4.1（製作者モード実装）：</strong> キーボードコマンド <code>utoutonek0</code> で解放される製作者モード（危険マス透視・無敵・全隠し要素一括解放・即クリア検証）を追加。</li>
+        <li><strong>v4.0（完全版・三段階隠し構造）：</strong> 第一段階（100×100クリアで最難関プリセット群）、第二段階（第一段階後に5つの隠しボム×各10回クリック＋盤面端＆UI頓智でクラシック解放）、第三段階（隠しコマンドで隠し攻略本）を統合。言語にモールス信号（MORSE）を追加。</li>
+        <li><strong>v3.5：</strong> セーブスロットのロードおよび `.json` 読み込み時に現在の盤面を確実に上書き反映するよう修正。セーブデータのコンパクト化を実施。</li>
+        <li><strong>v3.4：</strong> Bluesky投稿リンク＆X以外でも使えるポスト文面コピーを追加。セーブデータ（3枠＋設定/お気に入り/メモ）の `.json` 書き出し・読み込みを追加。</li>
+        <li><strong>v3.3：</strong> ミニマップ上に現在の表示領域枠を描画し、ズーム「フィット」ボタンの自動倍率計算とお気に入り上限通知の画面内ログ化を追加。</li>
+        <li><strong>v3.2：</strong> ドット旗アイコンの視認性向上、カスタム入力時のプリセット自動同期、旗・周囲一括操作のログ記録を追加。</li>
+        <li><strong>v3.1：</strong> クレジット欄に SNS（Bluesky / YouTube）と既作案内（my-official）、アイデア制作者＆Gemini共同制作の明記を追加。</li>
+        <li><strong>v3.0.2：</strong> 100×100盤面でのミニマップクリックジャンプおよびズーム倍率切替（50%〜260%・フィット）の操作性を改善。</li>
+        <li><strong>v3.0.1：</strong> 静止タップとドラッグパンの判定しきい値（6px）を調整し、タッチ端末での誤開封・誤旗立てを防止。</li>
+        <li><strong>v3.0.0：</strong> iPad / iPhone / Android / Mac / Windows 向け Pointer Events 座標判定・ドラッグパンを統合。</li>
+        <li><strong>v2.4.0：</strong> 100×100クリアで解放される隠し要素とエンドレスモードを追加。</li>
+        <li><strong>v2.3.0：</strong> アクションログ（コピー・消去）とノート・メモ帳（TEXT / MARKDOWNプレビュー・書き出し）を追加。</li>
+        <li><strong>v2.2.0：</strong> お気に入り選択肢プリセット（最大5個）とセーブデータスロット（3枠）を実装。</li>
+        <li><strong>v2.1.0：</strong> 多言語対応（日本語 / English / 한국어 / 中文）およびネタ言語（2進数 / 16進数）を追加。</li>
+        <li><strong>v2.0.0：</strong> 3テーマ（GRID NOTE / MONOCHROME LCD / BLUEPRINT）＋テーマ切替ローディング演出、5種タイトル切替を実装。</li>
+        <li><strong>v1.3.0：</strong> フラッグ押下可否（保護ON/OFF）およびフラッグ表記（ドット旗／文字F）の切替に対応。</li>
+        <li><strong>v1.2.0：</strong> 初期HP（1〜5）と危険マス踏破時の表示切替（×で残す／無かったことにする）を追加。</li>
+        <li><strong>v1.1.0：</strong> 周囲危険個数モード（半径1〜10）と周囲0マスの隣接一括開放ON/OFFを追加。</li>
+        <li><strong>v1.0.0：</strong> 1〜4分割＋近い順の最短マス距離（8方向チェビシェフ／4方向マンハッタン）、同一距離の重複あり／なし、1マス内レイアウト（2×2／横並び／グラデーション）のコア盤面を実装。</li>
+      </ul>
+
+      <div style="display:flex;justify-content:flex-end;align-items:center;gap:6px;padding-top:6px;">
+        <span style="font-size:0.65rem;color:var(--muted);">END OF SCROLL</span>
+        <span id="uiBomb5" class="ui-secret-bomb" title="UI Bomb #5"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const STORAGE_KEYS = {
+    settings: "splitring_v4_settings",
+    favs: "splitring_v4_favs",
+    saves: "splitring_v4_saves",
+    memo: "splitring_v4_memo",
+    stage1: "splitring_v4_stage1",
+    classic: "splitring_v4_classic",
+    grimoire: "splitring_v4_grimoire",
+    bombCounts: "splitring_v4_bomb_counts",
+    creator: "splitring_v4_creator"
+  };
+
+  const MORSE_DIGITS = {
+    "0": "-----", "1": ".----", "2": "..---", "3": "...--", "4": "....-",
+    "5": ".....", "6": "-....", "7": "--...", "8": "---..", "9": "----."
+  };
+
+  function toMorseNumber(n) {
+    return String(n).split("").map(ch => MORSE_DIGITS[ch] || ch).join(" ");
+  }
+
+  const I18N = {
+    ja: { hudMode: "MODE / GOAL", hudBoard: "BOARD", hudHp: "HP / MISS", hudHazards: "HAZARDS", hudFlags: "FLAGS", hudSafe: "SAFE LEFT", hudTime: "TIME", alignLabel: "配置:", logTitle: "アクションログ", memoTitle: "ノート・メモ帳" },
+    en: { hudMode: "MODE", hudBoard: "BOARD", hudHp: "HP / MISS", hudHazards: "HAZARDS", hudFlags: "FLAGS", hudSafe: "SAFE LEFT", hudTime: "TIME", alignLabel: "ALIGN:", logTitle: "ACTION LOG", memoTitle: "MEMO PAD" },
+    ko: { hudMode: "모드", hudBoard: "보드", hudHp: "HP / 실수", hudHazards: "위험", hudFlags: "깃발", hudSafe: "남은 안전", hudTime: "시간", alignLabel: "정렬:", logTitle: "액션 로그", memoTitle: "메모장" },
+    zh: { hudMode: "模式", hudBoard: "棋盘", hudHp: "HP / 失误", hudHazards: "危险", hudFlags: "标记", hudSafe: "剩余安全", hudTime: "时间", alignLabel: "对齐:", logTitle: "操作日志", memoTitle: "记事本" },
+    binary: { hudMode: "01001101", hudBoard: "01000010", hudHp: "01001000", hudHazards: "01011000", hudFlags: "01000110", hudSafe: "01010011", hudTime: "01010100", alignLabel: "01000001:", logTitle: "01001100 01001111 01000111", memoTitle: "01001101 01000101 01001101 01001111" },
+    hex: { hudMode: "0x4D4F44", hudBoard: "0x425244", hudHp: "0x4850", hudHazards: "0x48415A", hudFlags: "0x464C47", hudSafe: "0x534146", hudTime: "0x54494D", alignLabel: "0x414C:", logTitle: "0x4C4F47", memoTitle: "0x4D454D4F" },
+    morse: { hudMode: "-- --- -..", hudBoard: "-... --- .- .-.", hudHp: ".... .--.", hudHazards: ".... .- --..", hudFlags: "..-. .-.. --.", hudSafe: "... .- ..-. .", hudTime: "- .. -- .", alignLabel: ".- .-..:", logTitle: ".-.. --- --.", memoTitle: "-- . -- ---" }
+  };
+
+  const defaultSettings = () => ({
+    lang: "ja", title: "SPLIT RING", theme: "grid", goal: "clear",
+    metric: "chebyshev", radius: 1, splitCount: 4, duplicate: "allow",
+    splitLayout: "quad", hpMax: 3, mistakeMode: "cross", flagProtect: "protect",
+    flagStyle: "icon", zeroFlood: "on", sizePreset: "12x12", customW: 30,
+    customH: 30, density: 16, sound: true, ringGuide: true, loupe: true,
+    minimap: true, showLog: true, safeChord: true, align: "center"
+  });
+
+  class RetroAudio {
+    constructor() { this.ctx = null; this.enabled = true; }
+    ensure() {
+      if (!this.enabled) return null;
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      return this.ctx;
+    }
+    play(freq, dur = 0.055, type = "square", vol = 0.04, delay = 0) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const t = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(vol, t);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur);
+    }
+    tap() { this.play(480, 0.04, "square", 0.035); }
+    open() { this.play(620, 0.05, "triangle", 0.045); }
+    flag() { this.play(360, 0.05, "square", 0.035); }
+    boom() { this.play(150, 0.18, "sawtooth", 0.07); this.play(95, 0.22, "square", 0.06, 0.06); }
+    clear() { [523, 659, 784, 1046].forEach((f, i) => this.play(f, 0.1, "square", 0.05, i * 0.07)); }
+  }
+
+  const sfx = new RetroAudio();
+
+  const state = {
+    settings: defaultSettings(),
+    creatorUnlocked: false,
+    devXray: false,
+    devGod: false,
+    stage1Unlocked: false,
+    classicUnlocked: false,
+    grimoireUnlocked: false,
+    bombCounts: [0, 0, 0, 0, 0],
+    memoSwitchedOnce: false,
+    rows: 12, cols: 12, hazardsCount: 20, hp: 3, missCount: 0,
+    generated: false, gameOver: false, victory: false, endlessLevel: 1,
+    elapsedSec: 0, grid: [], tool: "open", zoom: 1.0, hoverCell: null,
+    pointer: { active: false, id: null, moved: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0, button: 0 },
+    minimapDragging: false,
+    logs: [], memoTab: "text", favs: [], saves: [null, null, null],
+    subTapCount: 0, keySeq: ""
+  };
+
+  const viewportBox = document.getElementById("viewportBox");
+  const boardCanvas = document.getElementById("boardCanvas");
+  const ctx = boardCanvas.getContext("2d");
+  const minimapCanvas = document.getElementById("minimapCanvas");
+  const mctx = minimapCanvas.getContext("2d");
+  const loupeCanvas = document.getElementById("loupeCanvas");
+  const lctx = loupeCanvas.getContext("2d");
+
+  function createEmptyGrid(rows, cols) {
+    return Array.from({ length: rows }, (_, r) =>
+      Array.from({ length: cols }, (_, c) => ({
+        r, c, hazard: false, hitMark: false, open: false, flag: false, values: []
+      }))
+    );
+  }
+
+  function compactGrid(grid) {
+    return grid.map(row => row.map(cell => {
+      let code = "";
+      if (cell.hazard) code += "h";
+      if (cell.hitMark) code += "x";
+      if (cell.open) code += "o";
+      if (cell.flag) code += "f";
+      return code;
+    }).join(",")).join(";");
+  }
+
+  function expandGrid(rows, cols, packed) {
+    const grid = createEmptyGrid(rows, cols);
+    if (typeof packed !== "string" || !packed) return grid;
+    const rowParts = packed.split(";");
+    for (let r = 0; r < rows && r < rowParts.length; r++) {
+      const colParts = rowParts[r].split(",");
+      for (let c = 0; c < cols && c < colParts.length; c++) {
+        const token = colParts[c] || "";
+        grid[r][c].hazard = token.includes("h");
+        grid[r][c].hitMark = token.includes("x");
+        grid[r][c].open = token.includes("o");
+        grid[r][c].flag = token.includes("f");
+      }
+    }
+    return grid;
+  }
+
+  function buildSnapshotPayload(labelPrefix = "") {
+    const now = new Date();
+    const stamp = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    return {
+      savedAt: labelPrefix ? `${stamp} (${labelPrefix})` : stamp,
+      rows: state.rows,
+      cols: state.cols,
+      hazardsCount: state.hazardsCount,
+      hp: state.hp,
+      missCount: state.missCount,
+      generated: state.generated,
+      gameOver: state.gameOver,
+      victory: state.victory,
+      endlessLevel: state.endlessLevel,
+      elapsedSec: state.elapsedSec,
+      settings: { ...state.settings },
+      packedGrid: compactGrid(state.grid)
+    };
+  }
+
+  function overwriteCurrentBoardFromSnapshot(sv, sourceLabel = "セーブデータ") {
+    if (!sv || typeof sv.rows !== "number" || typeof sv.cols !== "number") return false;
+    const rows = Math.max(4, Math.min(100, Number(sv.rows)));
+    const cols = Math.max(4, Math.min(100, Number(sv.cols)));
+
+    let restoredGrid = null;
+    if (typeof sv.packedGrid === "string") {
+      restoredGrid = expandGrid(rows, cols, sv.packedGrid);
+    } else if (Array.isArray(sv.grid) && sv.grid.length === rows) {
+      restoredGrid = createEmptyGrid(rows, cols);
+      for (let r = 0; r < rows; r++) {
+        const srcRow = sv.grid[r] || [];
+        for (let c = 0; c < cols; c++) {
+          const sc = srcRow[c] || {};
+          restoredGrid[r][c].hazard = !!sc.hazard;
+          restoredGrid[r][c].hitMark = !!sc.hitMark;
+          restoredGrid[r][c].open = !!sc.open;
+          restoredGrid[r][c].flag = !!sc.flag;
+        }
+      }
+    }
+    if (!restoredGrid) return false;
+
+    state.settings = { ...defaultSettings(), ...(sv.settings || {}) };
+    state.rows = rows;
+    state.cols = cols;
+    state.hazardsCount = typeof sv.hazardsCount === "number" ? sv.hazardsCount : 0;
+    state.hp = Math.max(0, Math.min(5, sv.hp ?? state.settings.hpMax));
+    state.missCount = Math.max(0, sv.missCount ?? 0);
+    state.generated = !!sv.generated;
+    state.gameOver = !!sv.gameOver;
+    state.victory = !!sv.victory;
+    state.endlessLevel = Math.max(1, sv.endlessLevel || 1);
+    state.elapsedSec = Math.max(0, sv.elapsedSec || 0);
+    state.hoverCell = null;
+    state.grid = restoredGrid;
+
+    if (state.generated) computeAllCellValues();
+    saveSettings();
+    applyVisualSettings();
+    resizeCanvasToBoard();
+    viewportBox.scrollLeft = 0;
+    viewportBox.scrollTop = 0;
+    updateHud();
+    renderAll();
+    addLog(`${sourceLabel} で現在の盤面（${cols}×${rows}）を上書き復元しました。`);
+    return true;
+  }
+
+  function persistBombCounts() {
+    try { localStorage.setItem(STORAGE_KEYS.bombCounts, JSON.stringify(state.bombCounts)); } catch (_) {}
+  }
+
+  function loadPersistent() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORAGE_KEYS.settings) || "null");
+      if (s) state.settings = { ...defaultSettings(), ...s };
+    } catch (_) {}
+    try { state.creatorUnlocked = localStorage.getItem(STORAGE_KEYS.creator) === "1"; } catch (_) {}
+    try { state.stage1Unlocked = localStorage.getItem(STORAGE_KEYS.stage1) === "1"; } catch (_) {}
+    try { state.classicUnlocked = localStorage.getItem(STORAGE_KEYS.classic) === "1"; } catch (_) {}
+    try { state.grimoireUnlocked = localStorage.getItem(STORAGE_KEYS.grimoire) === "1"; } catch (_) {}
+    try {
+      const bc = JSON.parse(localStorage.getItem(STORAGE_KEYS.bombCounts) || "null");
+      if (Array.isArray(bc) && bc.length === 5) {
+        state.bombCounts = bc.map(n => Math.max(0, Math.min(10, Number(n) || 0)));
+      }
+    } catch (_) {}
+    try {
+      const f = JSON.parse(localStorage.getItem(STORAGE_KEYS.favs) || "[]");
+      if (Array.isArray(f)) state.favs = f.slice(0, 5);
+    } catch (_) {}
+    try {
+      const sv = JSON.parse(localStorage.getItem(STORAGE_KEYS.saves) || "null");
+      if (Array.isArray(sv) && sv.length === 3) state.saves = sv;
+    } catch (_) {}
+    try {
+      const memo = localStorage.getItem(STORAGE_KEYS.memo);
+      if (typeof memo === "string") document.getElementById("memoArea").value = memo;
+    } catch (_) {}
+  }
+
+  function saveSettings() {
+    try { localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(state.settings)); } catch (_) {}
+  }
+
+  function unlockCreatorMode() {
+    if (state.creatorUnlocked) return;
+    state.creatorUnlocked = true;
+    try { localStorage.setItem(STORAGE_KEYS.creator, "1"); } catch (_) {}
+    refreshSecretUI();
+    sfx.clear();
+    addLog("製作者モード（utoutonek0）が解放されました！設定画面から透視・無敵・全隠し要素一括解放が使えます。");
+  }
+
+  function unlockAllSecretsForDev() {
+    state.stage1Unlocked = true;
+    state.classicUnlocked = true;
+    state.grimoireUnlocked = true;
+    state.bombCounts = [10, 10, 10, 10, 10];
+    try {
+      localStorage.setItem(STORAGE_KEYS.stage1, "1");
+      localStorage.setItem(STORAGE_KEYS.classic, "1");
+      localStorage.setItem(STORAGE_KEYS.grimoire, "1");
+      persistBombCounts();
+    } catch (_) {}
+    refreshSecretUI();
+    sfx.clear();
+    addLog("【製作者モード】全隠し要素（第一・第二・第三段階）を一括解放しました。");
+  }
+
+  function unlockStage1() {
+    if (state.stage1Unlocked) return;
+    state.stage1Unlocked = true;
+    try { localStorage.setItem(STORAGE_KEYS.stage1, "1"); } catch (_) {}
+    refreshSecretUI();
+    sfx.clear();
+    addLog("100×100 クリア達成！第一段階（最難関プリセット群＆第二段階の5隠しボム探索）が解放されました。");
+  }
+
+  function unlockClassicFromStage2() {
+    if (state.classicUnlocked) return;
+    state.classicUnlocked = true;
+    try { localStorage.setItem(STORAGE_KEYS.classic, "1"); } catch (_) {}
+    refreshSecretUI();
+    sfx.clear();
+    addLog("5つの隠しボムを各10回クリック達成！第二段階クリア＆隠し「クラシック」モードが解放されました。");
+  }
+
+  function unlockGrimoire() {
+    if (state.grimoireUnlocked) return;
+    state.grimoireUnlocked = true;
+    try { localStorage.setItem(STORAGE_KEYS.grimoire, "1"); } catch (_) {}
+    refreshSecretUI();
+    sfx.clear();
+    addLog("隠しコマンド発動！第三段階「隠し攻略本」が解放されました。");
+  }
+
+  function hitSecretBomb(idx, label) {
+    if (!state.stage1Unlocked) return false;
+    if (state.bombCounts[idx] >= 10) return true;
+    state.bombCounts[idx] = Math.min(10, state.bombCounts[idx] + 1);
+    persistBombCounts();
+    sfx.flag();
+    addLog(`隠しボム #${idx + 1}（${label}）に反応！ [${state.bombCounts[idx]}/10]`);
+    if (state.bombCounts.every(cnt => cnt >= 10)) {
+      unlockClassicFromStage2();
+    }
+    refreshSecretUI();
+    return true;
+  }
+
+  function getBoardSecretBombAt(r, c) {
+    if (!state.stage1Unlocked) return -1;
+    if (r === 0 && c === state.cols - 1) return 0;
+    if (r === state.rows - 1 && c === 0) return 1;
+    if (r === state.rows - 1 && c === state.cols - 1) return 2;
+    return -1;
+  }
+
+  function refreshSecretUI() {
+    document.getElementById("creatorModeBox").classList.toggle("hidden", !state.creatorUnlocked);
+    document.getElementById("abyssPresetsBox").classList.toggle("hidden", !state.stage1Unlocked);
+    document.getElementById("stage2HuntBox").classList.toggle("hidden", !state.stage1Unlocked);
+    document.getElementById("optClassicOption").classList.toggle("hidden", !state.classicUnlocked);
+    document.getElementById("btnOpenGrimoire").classList.toggle("hidden", !state.grimoireUnlocked);
+
+    const prog = state.bombCounts.map((n, i) => `#${i + 1}:${n}/10`).join(" / ");
+    document.getElementById("stage2ProgressText").textContent =
+      `進捗 [${prog}] — #1右上端・#2左下端・#3右下端・#4メモ切替後UIボム・#5クレジット最下部UIボム`;
+
+    if (state.creatorUnlocked) {
+      document.getElementById("secretBadge").textContent = "CREATOR MODE // utoutonek0";
+    } else if (state.classicUnlocked) {
+      document.getElementById("secretBadge").textContent = "STAGE 1 & 2 CLEARED (CLASSIC OPEN)";
+    } else if (state.stage1Unlocked) {
+      document.getElementById("secretBadge").textContent = `STAGE 1 OPEN // BOMBS: ${state.bombCounts.reduce((a, b) => a + b, 0)}/50`;
+    } else {
+      document.getElementById("secretBadge").textContent = "";
+    }
+  }
+
+  document.getElementById("brandSub").addEventListener("click", () => {
+    state.subTapCount += 1;
+    if (state.subTapCount >= 7) {
+      state.subTapCount = 0;
+      unlockGrimoire();
+    }
+  });
+
+  window.addEventListener("keydown", e => {
+    if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+    if (/^[a-zA-Z0-9]$/.test(e.key)) {
+      state.keySeq = (state.keySeq + e.key.toLowerCase()).slice(-16);
+      if (state.keySeq.endsWith("grimoire")) unlockGrimoire();
+      if (state.keySeq.endsWith("utoutonek0")) unlockCreatorMode();
+    }
+  });
+
+  document.getElementById("optDevXray").addEventListener("change", e => {
+    state.devXray = !!e.target.checked;
+    renderBoard();
+  });
+  document.getElementById("optDevGod").addEventListener("change", e => {
+    state.devGod = !!e.target.checked;
+    addLog(`【製作者モード】無敵モードを ${state.devGod ? "ON" : "OFF"} にしました。`);
+  });
+  document.getElementById("btnDevUnlockAll").addEventListener("click", () => {
+    unlockAllSecretsForDev();
+  });
+  document.getElementById("btnDevInstantWin").addEventListener("click", () => {
+    if (!state.creatorUnlocked) return;
+    if (!state.generated) placeHazards(0, 0);
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        if (!state.grid[r][c].hazard) state.grid[r][c].open = true;
+      }
+    }
+    checkVictory();
+    updateHud();
+    renderAll();
+    settingsModal.classList.remove("open");
+    addLog("【製作者モード】即クリア検証を実行しました。");
+  });
+
+  function addLog(text) {
+    const now = new Date();
+    const t = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+    state.logs.unshift(`[${t}] ${text}`);
+    if (state.logs.length > 60) state.logs.pop();
+    renderLogs();
+  }
+
+  function resolveDimensions() {
+    const p = state.settings.sizePreset;
+    if (p === "custom") {
+      return {
+        rows: Math.max(4, Math.min(100, Number(state.settings.customH) || 12)),
+        cols: Math.max(4, Math.min(100, Number(state.settings.customW) || 12))
+      };
+    }
+    const [wStr, hStr] = p.split("x");
+    return { rows: Number(hStr) || 12, cols: Number(wStr) || 12 };
+  }
+
+  function getBaseCellPx() {
+    return state.rows > 40 || state.cols > 40 ? 16 : state.rows > 20 ? 22 : 34;
+  }
+
+  function getCellPx() {
+    return Math.max(10, Math.round(getBaseCellPx() * state.zoom));
+  }
+
+  function resizeCanvasToBoard(cellPxOverride = null) {
+    const cellPx = cellPxOverride || getCellPx();
+    const logicalW = state.cols * cellPx;
+    const logicalH = state.rows * cellPx;
+    boardCanvas.width = logicalW;
+    boardCanvas.height = logicalH;
+    boardCanvas.style.width = `${logicalW}px`;
+    boardCanvas.style.height = `${logicalH}px`;
+  }
+
+  function centerViewportScroll() {
+    viewportBox.scrollLeft = Math.max(0, (boardCanvas.scrollWidth - viewportBox.clientWidth) / 2);
+    viewportBox.scrollTop = Math.max(0, (boardCanvas.scrollHeight - viewportBox.clientHeight) / 2);
+  }
+
+  function initBoard(keepEndless = false) {
+    const dim = resolveDimensions();
+    state.rows = dim.rows;
+    state.cols = dim.cols;
+    if (!keepEndless) state.endlessLevel = 1;
+    state.elapsedSec = 0;
+    state.hp = Math.max(1, Math.min(5, Number(state.settings.hpMax) || 3));
+    state.missCount = 0;
+    state.generated = false;
+    state.gameOver = false;
+    state.victory = false;
+    state.hoverCell = null;
+
+    const total = state.rows * state.cols;
+    const dens = Math.max(5, Math.min(45, Number(state.settings.density) || 16));
+    state.hazardsCount = Math.max(1, Math.min(total - 1, Math.floor((total * dens) / 100)));
+    state.grid = createEmptyGrid(state.rows, state.cols);
+
+    state.zoom = 1.0;
+    resizeCanvasToBoard();
+    viewportBox.scrollLeft = 0;
+    viewportBox.scrollTop = 0;
+
+    addLog(`盤面初期化 (${state.cols}×${state.rows}, HP:${state.hp}, 危険:${state.hazardsCount})`);
+    updateHud();
+    renderAll();
+  }
+
+  function placeHazards(safeR, safeC) {
+    const pool = [];
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        if (Math.abs(r - safeR) <= 1 && Math.abs(c - safeC) <= 1) continue;
+        pool.push({ r, c });
+      }
+    }
+    if (pool.length < state.hazardsCount) {
+      for (let r = 0; r < state.rows; r++) {
+        for (let c = 0; c < state.cols; c++) {
+          if (r === safeR && c === safeC) continue;
+          if (!pool.some(p => p.r === r && p.c === c)) pool.push({ r, c });
+        }
+      }
+    }
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const actual = Math.min(state.hazardsCount, pool.length);
+    for (let i = 0; i < actual; i++) state.grid[pool[i].r][pool[i].c].hazard = true;
+    state.hazardsCount = actual;
+    computeAllCellValues();
+    state.generated = true;
+  }
+
+  function computeAllCellValues() {
+    const hazards = [];
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        if (state.grid[r][c].hazard) hazards.push({ r, c });
+      }
+    }
+    const { metric, radius, splitCount, duplicate } = state.settings;
+    const maxSlots = Math.max(1, Math.min(4, Number(splitCount) || 4));
+    const rad = Math.max(1, Math.min(10, Number(radius) || 1));
+
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        const cell = state.grid[r][c];
+        if (cell.hazard) { cell.values = []; continue; }
+        if (metric === "classic_count") {
+          let cnt = 0;
+          for (let dr = -rad; dr <= rad; dr++) {
+            for (let dc = -rad; dc <= rad; dc++) {
+              if (dr === 0 && dc === 0) continue;
+              const nr = r + dr, nc = c + dc;
+              if (nr >= 0 && nr < state.rows && nc >= 0 && nc < state.cols && state.grid[nr][nc].hazard) cnt++;
+            }
+          }
+          cell.values = [cnt];
+        } else {
+          const dists = hazards.map(h => {
+            const dr = Math.abs(h.r - r);
+            const dc = Math.abs(h.c - c);
+            return metric === "manhattan" ? (dr + dc) : Math.max(dr, dc);
+          }).sort((a, b) => a - b);
+          cell.values = (duplicate === "unique" ? Array.from(new Set(dists)) : dists).slice(0, maxSlots);
+        }
+      }
+    }
+  }
+
+  function openCell(r, c) {
+    const bombIdx = getBoardSecretBombAt(r, c);
+    if (bombIdx >= 0) {
+      hitSecretBomb(bombIdx, `盤面端(${c + 1}, ${r + 1})`);
+      return;
+    }
+
+    if (state.gameOver || state.victory) return;
+    const cell = state.grid[r][c];
+    if (cell.open) return;
+    if (cell.flag && state.settings.flagProtect === "protect") return;
+
+    if (!state.generated) placeHazards(r, c);
+
+    if (cell.hazard) {
+      if (state.devGod) {
+        addLog(`【無敵】(${c + 1}, ${r + 1}) の危険ヒットを無効化しました。`);
+        sfx.tap();
+        return;
+      }
+      state.missCount += 1;
+      state.hp = Math.max(0, state.hp - 1);
+      sfx.boom();
+      if (state.settings.mistakeMode === "cross") {
+        cell.open = true;
+        cell.hitMark = true;
+      } else {
+        cell.open = false;
+        cell.hitMark = false;
+      }
+      if (state.hp <= 0) {
+        state.gameOver = true;
+        revealAllHazards();
+        addLog(`(${c + 1}, ${r + 1}) でHPが0になりゲームオーバー！`);
+      } else {
+        addLog(`(${c + 1}, ${r + 1}) 危険ヒット！残りHP:${state.hp}（ミス:${state.missCount}）`);
+      }
+      updateHud();
+      renderAll();
+      return;
+    }
+
+    cell.open = true;
+    cell.flag = false;
+    sfx.open();
+
+    if (state.settings.metric === "classic_count" && cell.values[0] === 0 && state.settings.zeroFlood === "on") {
+      const queue = [{ r, c }];
+      const seen = new Set([`${r},${c}`]);
+      while (queue.length > 0) {
+        const cur = queue.shift();
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            const nr = cur.r + dr, nc = cur.c + dc;
+            const key = `${nr},${nc}`;
+            if (nr >= 0 && nr < state.rows && nc >= 0 && nc < state.cols && !seen.has(key)) {
+              seen.add(key);
+              const ncell = state.grid[nr][nc];
+              if (!ncell.hazard && !ncell.flag && !ncell.open) {
+                ncell.open = true;
+                if (state.settings.metric === "classic_count" && ncell.values[0] === 0) queue.push({ r: nr, c: nc });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    checkVictory();
+    updateHud();
+    renderAll();
+  }
+
+  function toggleFlag(r, c) {
+    if (state.gameOver || state.victory) return;
+    const cell = state.grid[r][c];
+    if (cell.open) return;
+    cell.flag = !cell.flag;
+    sfx.flag();
+    addLog(`(${c + 1}, ${r + 1}) に旗を${cell.flag ? "立てました" : "外しました"}`);
+    checkVictory();
+    updateHud();
+    renderAll();
+  }
+
+  function chordOpen(r, c) {
+    if (state.gameOver || state.victory) return;
+    const cell = state.grid[r][c];
+    if (!cell.open || cell.hazard || !state.settings.safeChord) return;
+    let adjFlags = 0;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < state.rows && nc >= 0 && nc < state.cols && state.grid[nr][nc].flag) adjFlags++;
+      }
+    }
+    if (adjFlags <= 0) return;
+    addLog(`(${c + 1}, ${r + 1}) から周囲一括開放を実行`);
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < state.rows && nc >= 0 && nc < state.cols) {
+          const ncell = state.grid[nr][nc];
+          if (!ncell.open && !ncell.flag) {
+            openCell(nr, nc);
+            if (state.gameOver) return;
+          }
+        }
+      }
+    }
+  }
+
+  function revealAllHazards() {
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        if (state.grid[r][c].hazard) state.grid[r][c].open = true;
+      }
+    }
+  }
+
+  function checkVictory() {
+    let safeUnopened = 0, correctFlags = 0, totalFlags = 0;
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        const cell = state.grid[r][c];
+        if (!cell.hazard && !cell.open) safeUnopened++;
+        if (cell.flag) { totalFlags++; if (cell.hazard) correctFlags++; }
+      }
+    }
+    const goal = state.settings.goal;
+    const won =
+      (goal === "clear" && safeUnopened === 0) ||
+      (goal === "classic" && safeUnopened === 0) ||
+      (goal === "flag" && correctFlags === state.hazardsCount && totalFlags === state.hazardsCount) ||
+      (goal === "endless" && safeUnopened === 0);
+
+    if (!won) return;
+
+    if (state.rows >= 100 && state.cols >= 100) {
+      unlockStage1();
+    }
+
+    if (goal === "endless") {
+      sfx.clear();
+      state.endlessLevel += 1;
+      addLog(`エンドレス突破！レベル ${state.endlessLevel} へ進行します。`);
+      initBoard(true);
+      return;
+    }
+
+    state.victory = true;
+    sfx.clear();
+    addLog(`クリア達成！タイム ${formatTime(state.elapsedSec)}。`);
+  }
+
+  function getPalette() {
+    const cs = getComputedStyle(document.body);
+    return {
+      closed: cs.getPropertyValue("--cell-closed").trim(),
+      open: cs.getPropertyValue("--cell-open").trim(),
+      hover: cs.getPropertyValue("--cell-hover").trim(),
+      line: cs.getPropertyValue("--line").trim(),
+      lineSoft: cs.getPropertyValue("--line-soft").trim(),
+      ink: cs.getPropertyValue("--ink").trim(),
+      muted: cs.getPropertyValue("--muted").trim(),
+      accent: cs.getPropertyValue("--accent").trim(),
+      accent2: cs.getPropertyValue("--accent-2").trim(),
+      ok: cs.getPropertyValue("--ok").trim()
+    };
+  }
+
+  function drawPixelFlagOnContext(targetCtx, x, y, cellPx, pal) {
+    const u = Math.max(1.5, cellPx / 10);
+    const poleX = Math.round(x + cellPx * 0.34);
+    const topY = Math.round(y + cellPx * 0.2);
+    const botY = Math.round(y + cellPx * 0.8);
+    const poleW = Math.max(1.5, Math.round(u * 1.1));
+
+    targetCtx.fillStyle = pal.ink;
+    targetCtx.fillRect(poleX, topY, poleW, botY - topY);
+
+    const baseW = Math.max(4, Math.round(cellPx * 0.42));
+    targetCtx.fillRect(Math.round(poleX - (baseW - poleW) / 2), botY - Math.max(1.5, Math.round(u)), baseW, Math.max(1.5, Math.round(u)));
+
+    const flagW = Math.max(3, Math.round(cellPx * 0.38));
+    const flagH = Math.max(3, Math.round(cellPx * 0.34));
+    targetCtx.fillStyle = pal.accent;
+    targetCtx.beginPath();
+    targetCtx.moveTo(poleX + poleW, topY);
+    targetCtx.lineTo(poleX + poleW + flagW, topY + flagH * 0.32);
+    targetCtx.lineTo(poleX + poleW, topY + flagH);
+    targetCtx.closePath();
+    targetCtx.fill();
+  }
+
+  function formatNumByLang(n) {
+    if (state.settings.lang === "binary") return n.toString(2);
+    if (state.settings.lang === "hex") return n.toString(16).toUpperCase();
+    if (state.settings.lang === "morse") return toMorseNumber(n);
+    return String(n);
+  }
+
+  function drawCellValuesOnContext(targetCtx, cell, x, y, cellPx, pal) {
+    const vals = cell.values || [];
+    if (vals.length === 0) return;
+
+    if (state.settings.metric === "classic_count") {
+      const n = vals[0];
+      if (n === 0) return;
+      const paletteNums = [pal.accent2, pal.ok, pal.accent, pal.ink];
+      targetCtx.fillStyle = paletteNums[(n - 1) % paletteNums.length];
+      targetCtx.font = `bold ${Math.max(7, Math.floor(cellPx * (state.settings.lang === "morse" ? 0.24 : 0.48)))}px monospace`;
+      targetCtx.textAlign = "center";
+      targetCtx.textBaseline = "middle";
+      targetCtx.fillText(formatNumByLang(n), x + cellPx / 2, y + cellPx / 2 + 1);
+      return;
+    }
+
+    const layout = state.settings.splitLayout;
+    const count = vals.length;
+    const isMorse = state.settings.lang === "morse";
+
+    if (count === 1 || layout === "grad") {
+      const v = vals[0];
+      const alpha = Math.max(0.35, 1 - (v - 1) * 0.12);
+      targetCtx.save();
+      targetCtx.globalAlpha = alpha;
+      targetCtx.fillStyle = v === 1 ? pal.accent : pal.ink;
+      targetCtx.font = `bold ${Math.max(7, Math.floor(cellPx * (isMorse ? 0.24 : 0.48)))}px monospace`;
+      targetCtx.textAlign = "center";
+      targetCtx.textBaseline = "middle";
+      targetCtx.fillText(count > 1 ? `${formatNumByLang(v)}..` : formatNumByLang(v), x + cellPx / 2, y + cellPx / 2 + 1);
+      targetCtx.restore();
+      return;
+    }
+
+    if (layout === "row") {
+      const stepW = cellPx / count;
+      targetCtx.font = `bold ${Math.max(6, Math.floor(cellPx * (isMorse ? 0.18 : 0.34)))}px monospace`;
+      targetCtx.textAlign = "center";
+      targetCtx.textBaseline = "middle";
+      for (let i = 0; i < count; i++) {
+        const sx = x + i * stepW;
+        if (i > 0) {
+          targetCtx.strokeStyle = pal.lineSoft;
+          targetCtx.beginPath();
+          targetCtx.moveTo(sx, y + 2);
+          targetCtx.lineTo(sx, y + cellPx - 2);
+          targetCtx.stroke();
+        }
+        targetCtx.fillStyle = i === 0 ? pal.accent : pal.ink;
+        targetCtx.fillText(formatNumByLang(vals[i]), sx + stepW / 2, y + cellPx / 2 + 1);
+      }
+      return;
+    }
+
+    const halfW = cellPx / 2, halfH = cellPx / 2;
+    targetCtx.strokeStyle = pal.lineSoft;
+    targetCtx.beginPath();
+    if (count >= 2) { targetCtx.moveTo(x + halfW, y + 2); targetCtx.lineTo(x + halfW, y + cellPx - 2); }
+    if (count >= 3) { targetCtx.moveTo(x + 2, y + halfH); targetCtx.lineTo(x + cellPx - 2, y + halfH); }
+    targetCtx.stroke();
+
+    const slots = [
+      { cx: x + halfW * 0.5, cy: y + halfH * 0.5 },
+      { cx: x + halfW * 1.5, cy: y + halfH * 0.5 },
+      { cx: x + halfW * 0.5, cy: y + halfH * 1.5 },
+      { cx: x + halfW * 1.5, cy: y + halfH * 1.5 }
+    ];
+    targetCtx.font = `bold ${Math.max(6, Math.floor(cellPx * (isMorse ? 0.16 : 0.3)))}px monospace`;
+    targetCtx.textAlign = "center";
+    targetCtx.textBaseline = "middle";
+    for (let i = 0; i < count; i++) {
+      targetCtx.fillStyle = i === 0 ? pal.accent : pal.ink;
+      targetCtx.fillText(formatNumByLang(vals[i]), slots[i].cx, slots[i].cy + 0.5);
+    }
+  }
+
+  function renderBoard() {
+    const cellPx = getCellPx();
+    resizeCanvasToBoard(cellPx);
+    const pal = getPalette();
+    ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
+
+    const hCell = state.hoverCell;
+    const ringDist = hCell && state.settings.ringGuide && state.generated && !state.grid[hCell.r][hCell.c].hazard
+      ? (state.grid[hCell.r][hCell.c].values[0] || null)
+      : null;
+
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        const cell = state.grid[r][c];
+        const x = c * cellPx;
+        const y = r * cellPx;
+        const isHovered = hCell && hCell.r === r && hCell.c === c;
+
+        ctx.fillStyle = cell.open ? pal.open : (isHovered ? pal.hover : pal.closed);
+        ctx.fillRect(x, y, cellPx, cellPx);
+
+        if (ringDist && hCell && !(hCell.r === r && hCell.c === c)) {
+          const dr = Math.abs(hCell.r - r);
+          const dc = Math.abs(hCell.c - c);
+          const d = state.settings.metric === "manhattan" ? (dr + dc) : Math.max(dr, dc);
+          if (d === ringDist) {
+            ctx.fillStyle = "rgba(37, 89, 138, 0.16)";
+            ctx.fillRect(x + 1, y + 1, cellPx - 2, cellPx - 2);
+          }
+        }
+
+        ctx.strokeStyle = pal.lineSoft;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, cellPx - 1, cellPx - 1);
+
+        if (!cell.open) {
+          if (state.devXray && cell.hazard) {
+            ctx.fillStyle = "rgba(200, 62, 43, 0.28)";
+            ctx.fillRect(x + 2, y + 2, cellPx - 4, cellPx - 4);
+          }
+          if (cell.flag) {
+            if (state.settings.flagStyle === "text") {
+              ctx.fillStyle = pal.accent;
+              ctx.font = `bold ${Math.max(9, Math.floor(cellPx * 0.52))}px monospace`;
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText("F", x + cellPx / 2, y + cellPx / 2 + 1);
+            } else {
+              drawPixelFlagOnContext(ctx, x, y, cellPx, pal);
+            }
+          }
+          continue;
+        }
+
+        if (cell.hazard) {
+          ctx.fillStyle = pal.accent;
+          const pad = Math.max(2, Math.floor(cellPx * 0.22));
+          ctx.fillRect(x + pad, y + pad, cellPx - pad * 2, cellPx - pad * 2);
+          ctx.fillStyle = pal.open;
+          ctx.font = `bold ${Math.max(8, Math.floor(cellPx * 0.45))}px monospace`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("×", x + cellPx / 2, y + cellPx / 2 + 1);
+          continue;
+        }
+
+        drawCellValuesOnContext(ctx, cell, x, y, cellPx, pal);
+      }
+    }
+
+    renderMinimap(pal);
+    renderLoupe(pal);
+  }
+
+  function renderMinimap(pal) {
+    const wrap = document.getElementById("minimapWrap");
+    if (!state.settings.minimap) { wrap.classList.add("hidden"); return; }
+    wrap.classList.remove("hidden");
+    mctx.clearRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+    const mw = minimapCanvas.width / state.cols;
+    const mh = minimapCanvas.height / state.rows;
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        const cell = state.grid[r][c];
+        if (cell.flag) mctx.fillStyle = pal.accent;
+        else if (cell.open) mctx.fillStyle = cell.hazard ? pal.accent : pal.ok;
+        else if (state.devXray && cell.hazard) mctx.fillStyle = pal.accent;
+        else mctx.fillStyle = pal.closed;
+        mctx.fillRect(c * mw, r * mh, Math.max(1, mw), Math.max(1, mh));
+      }
+    }
+
+    if (boardCanvas.width > 0 && boardCanvas.height > 0) {
+      const vx = Math.max(0, Math.min(1, viewportBox.scrollLeft / boardCanvas.width));
+      const vy = Math.max(0, Math.min(1, viewportBox.scrollTop / boardCanvas.height));
+      const vw = Math.min(1, viewportBox.clientWidth / boardCanvas.width);
+      const vh = Math.min(1, viewportBox.clientHeight / boardCanvas.height);
+      mctx.strokeStyle = pal.ink;
+      mctx.lineWidth = 1.5;
+      mctx.strokeRect(
+        vx * minimapCanvas.width,
+        vy * minimapCanvas.height,
+        Math.max(4, vw * minimapCanvas.width),
+        Math.max(4, vh * minimapCanvas.height)
+      );
+    }
+  }
+
+  function renderLoupe(palOverride = null) {
+    const box = document.getElementById("loupeBox");
+    if (!state.settings.loupe || !state.hoverCell) { box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
+    const pal = palOverride || getPalette();
+    const { r, c } = state.hoverCell;
+    const cell = state.grid[r][c];
+    document.getElementById("loupeCoord").textContent = `X:${formatNumByLang(c + 1)} Y:${formatNumByLang(r + 1)}`;
+    if (!cell.open) document.getElementById("loupeDetail").textContent = cell.flag ? "FLAG" : "CLOSED";
+    else if (cell.hazard) document.getElementById("loupeDetail").textContent = "HAZARD";
+    else if (state.settings.metric === "classic_count") document.getElementById("loupeDetail").textContent = `COUNT: ${formatNumByLang(cell.values[0] ?? 0)}`;
+    else document.getElementById("loupeDetail").textContent = `DIST: [${cell.values.map(formatNumByLang).join(", ")}]`;
+
+    const span = 3;
+    const subPx = Math.floor(loupeCanvas.width / span);
+    lctx.clearRect(0, 0, loupeCanvas.width, loupeCanvas.height);
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nr = r + dr, nc = c + dc;
+        const lx = (dc + 1) * subPx;
+        const ly = (dr + 1) * subPx;
+        if (nr < 0 || nr >= state.rows || nc < 0 || nc >= state.cols) {
+          lctx.fillStyle = pal.lineSoft;
+          lctx.fillRect(lx, ly, subPx, subPx);
+          continue;
+        }
+        const ncell = state.grid[nr][nc];
+        lctx.fillStyle = ncell.open ? pal.open : pal.closed;
+        lctx.fillRect(lx, ly, subPx, subPx);
+        lctx.strokeStyle = pal.line;
+        lctx.lineWidth = dr === 0 && dc === 0 ? 2 : 1;
+        lctx.strokeRect(lx + 0.5, ly + 0.5, subPx - 1, subPx - 1);
+
+        if (!ncell.open) {
+          if (state.devXray && ncell.hazard) {
+            lctx.fillStyle = "rgba(200, 62, 43, 0.3)";
+            lctx.fillRect(lx + 2, ly + 2, subPx - 4, subPx - 4);
+          }
+          if (ncell.flag) {
+            if (state.settings.flagStyle === "text") {
+              lctx.fillStyle = pal.accent;
+              lctx.font = "bold 11px monospace";
+              lctx.textAlign = "center";
+              lctx.textBaseline = "middle";
+              lctx.fillText("F", lx + subPx / 2, ly + subPx / 2 + 1);
+            } else {
+              drawPixelFlagOnContext(lctx, lx, ly, subPx, pal);
+            }
+          }
+        } else if (ncell.hazard) {
+          lctx.fillStyle = pal.accent;
+          lctx.fillRect(lx + 4, ly + 4, subPx - 8, subPx - 8);
+        } else {
+          drawCellValuesOnContext(lctx, ncell, lx, ly, subPx, pal);
+        }
+      }
+    }
+  }
+
+  function renderLogs() {
+    const panel = document.getElementById("logPanel");
+    panel.classList.toggle("hidden", !state.settings.showLog);
+    document.getElementById("logList").innerHTML = state.logs.map(l => `<div class="log-line">${escapeHtml(l)}</div>`).join("");
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  }
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    if (state.settings.lang === "morse") {
+      return `${toMorseNumber(m)} : ${toMorseNumber(s)}`;
+    }
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function updateHud() {
+    let flags = 0, safeLeft = 0;
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        const cell = state.grid[r][c];
+        if (cell.flag) flags++;
+        if (!cell.hazard && !cell.open) safeLeft++;
+      }
+    }
+    const goalNames = { clear: "CLEAR", flag: "FLAG", endless: "ENDLESS", classic: "CLASSIC" };
+    document.getElementById("hudMode").textContent = goalNames[state.settings.goal] || state.settings.goal;
+    document.getElementById("hudBoard").textContent = `${formatNumByLang(state.cols)}x${formatNumByLang(state.rows)}`;
+    document.getElementById("hudHp").textContent = `${formatNumByLang(state.hp)} (${formatNumByLang(state.missCount)})`;
+    document.getElementById("hudHazards").textContent = formatNumByLang(state.hazardsCount);
+    document.getElementById("hudFlags").textContent = formatNumByLang(flags);
+    document.getElementById("hudSafe").textContent = formatNumByLang(safeLeft);
+    document.getElementById("hudTime").textContent = state.settings.goal === "endless"
+      ? `${formatTime(state.elapsedSec)} (L${formatNumByLang(state.endlessLevel)})`
+      : formatTime(state.elapsedSec);
+
+    const banner = document.getElementById("bannerMsg");
+    if (state.gameOver) banner.textContent = "GAME OVER";
+    else if (state.victory) banner.textContent = "CLEAR!";
+    else banner.textContent = `TOOL: ${state.tool.toUpperCase()} / METRIC: ${state.settings.metric}`;
+    refreshSecretUI();
+  }
+
+  function applyLangLabels() {
+    const dict = I18N[state.settings.lang] || I18N.ja;
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+      const k = el.getAttribute("data-i18n");
+      if (dict[k]) el.textContent = dict[k];
+    });
+  }
+
+  function applyVisualSettings() {
+    document.getElementById("brandTitle").textContent = state.settings.title;
+    document.title = `${state.settings.title} — Puzzle`;
+    document.body.classList.remove("theme-lcd", "theme-blueprint");
+    if (state.settings.theme === "lcd") document.body.classList.add("theme-lcd");
+    else if (state.settings.theme === "blueprint") document.body.classList.add("theme-blueprint");
+
+    viewportBox.classList.toggle("align-left", state.settings.align === "left");
+    document.getElementById("alignCenter").classList.toggle("active-toggle", state.settings.align === "center");
+    document.getElementById("alignLeft").classList.toggle("active-toggle", state.settings.align === "left");
+    document.getElementById("zoomLabel").textContent = `${Math.round(state.zoom * 100)}%`;
+    sfx.enabled = !!state.settings.sound;
+    applyLangLabels();
+    refreshSecretUI();
+    renderLogs();
+  }
+
+  function playThemeCalibration(nextTheme, callback) {
+    const overlay = document.getElementById("calibOverlay");
+    const fill = document.getElementById("calibFill");
+    document.getElementById("calibText").textContent = `RECALIBRATING // ${nextTheme.toUpperCase()}`;
+    fill.style.width = "10%";
+    overlay.classList.add("active");
+    setTimeout(() => { fill.style.width = "55%"; }, 140);
+    setTimeout(() => { if (callback) callback(); fill.style.width = "100%"; }, 340);
+    setTimeout(() => { overlay.classList.remove("active"); fill.style.width = "0%"; }, 620);
+  }
+
+  function renderAll() { renderBoard(); }
+
+  function getCellFromClientXY(clientX, clientY) {
+    const rect = boardCanvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const rx = (clientX - rect.left) / rect.width;
+    const ry = (clientY - rect.top) / rect.height;
+    if (rx < 0 || rx >= 1 || ry < 0 || ry >= 1) return null;
+    const c = Math.max(0, Math.min(state.cols - 1, Math.floor(rx * state.cols)));
+    const r = Math.max(0, Math.min(state.rows - 1, Math.floor(ry * state.rows)));
+    return { r, c };
+  }
+
+  function handleCellAction(pos, isRightClick = false, shiftKey = false) {
+    if (!pos) return;
+    if (isRightClick || shiftKey || state.tool === "flag") {
+      toggleFlag(pos.r, pos.c);
+    } else if (state.tool === "chord") {
+      chordOpen(pos.r, pos.c);
+    } else {
+      openCell(pos.r, pos.c);
+    }
+  }
+
+  boardCanvas.addEventListener("pointerdown", e => {
+    if (e.button === 2) return;
+    state.pointer.active = true;
+    state.pointer.id = e.pointerId;
+    state.pointer.moved = false;
+    state.pointer.startX = e.clientX;
+    state.pointer.startY = e.clientY;
+    state.pointer.scrollLeft = viewportBox.scrollLeft;
+    state.pointer.scrollTop = viewportBox.scrollTop;
+    state.pointer.button = e.button;
+    boardCanvas.classList.add("dragging");
+    try { boardCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+
+  boardCanvas.addEventListener("pointermove", e => {
+    const pos = getCellFromClientXY(e.clientX, e.clientY);
+    if (pos) {
+      const changed = !state.hoverCell || state.hoverCell.r !== pos.r || state.hoverCell.c !== pos.c;
+      if (changed) {
+        state.hoverCell = pos;
+        renderLoupe();
+        if (state.settings.ringGuide && !state.pointer.moved) renderBoard();
+      }
+    }
+
+    if (!state.pointer.active || e.pointerId !== state.pointer.id) return;
+    const dx = e.clientX - state.pointer.startX;
+    const dy = e.clientY - state.pointer.startY;
+    if (Math.hypot(dx, dy) > 6) state.pointer.moved = true;
+    if (state.pointer.moved) {
+      viewportBox.scrollLeft = state.pointer.scrollLeft - dx;
+      viewportBox.scrollTop = state.pointer.scrollTop - dy;
+      renderMinimap(getPalette());
+    }
+  });
+
+  viewportBox.addEventListener("scroll", () => {
+    if (state.settings.minimap) renderMinimap(getPalette());
+  }, { passive: true });
+
+  function finishPointer(e, canceled = false) {
+    if (!state.pointer.active || e.pointerId !== state.pointer.id) return;
+    const wasMoved = state.pointer.moved;
+    state.pointer.active = false;
+    state.pointer.id = null;
+    state.pointer.moved = false;
+    boardCanvas.classList.remove("dragging");
+    try { boardCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+
+    if (!canceled && !wasMoved) {
+      const pos = getCellFromClientXY(e.clientX, e.clientY);
+      handleCellAction(pos, false, e.shiftKey);
+    }
+  }
+
+  boardCanvas.addEventListener("pointerup", e => finishPointer(e, false));
+  boardCanvas.addEventListener("pointercancel", e => finishPointer(e, true));
+
+  boardCanvas.addEventListener("pointerleave", () => {
+    if (!state.pointer.active) {
+      state.hoverCell = null;
+      renderLoupe();
+      if (state.settings.ringGuide) renderBoard();
+    }
+  });
+
+  boardCanvas.addEventListener("contextmenu", e => {
+    e.preventDefault();
+    const pos = getCellFromClientXY(e.clientX, e.clientY);
+    if (pos) toggleFlag(pos.r, pos.c);
+  });
+
+  function jumpToMinimapClientXY(clientX, clientY) {
+    const rect = minimapCanvas.getBoundingClientRect();
+    const rx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const ry = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+    viewportBox.scrollLeft = Math.max(0, boardCanvas.width * rx - viewportBox.clientWidth / 2);
+    viewportBox.scrollTop = Math.max(0, boardCanvas.height * ry - viewportBox.clientHeight / 2);
+    renderMinimap(getPalette());
+  }
+
+  minimapCanvas.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    state.minimapDragging = true;
+    try { minimapCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+    jumpToMinimapClientXY(e.clientX, e.clientY);
+  });
+  minimapCanvas.addEventListener("pointermove", e => {
+    if (!state.minimapDragging) return;
+    jumpToMinimapClientXY(e.clientX, e.clientY);
+  });
+  minimapCanvas.addEventListener("pointerup", e => {
+    state.minimapDragging = false;
+    try { minimapCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+  });
+  minimapCanvas.addEventListener("pointercancel", () => { state.minimapDragging = false; });
+
+  function setTool(t) {
+    state.tool = t;
+    document.getElementById("toolOpen").classList.toggle("active-toggle", t === "open");
+    document.getElementById("toolFlag").classList.toggle("active-toggle", t === "flag");
+    document.getElementById("toolChord").classList.toggle("active-toggle", t === "chord");
+    sfx.tap();
+    updateHud();
+  }
+
+  document.getElementById("toolOpen").addEventListener("click", () => setTool("open"));
+  document.getElementById("toolFlag").addEventListener("click", () => setTool("flag"));
+  document.getElementById("toolChord").addEventListener("click", () => setTool("chord"));
+
+  document.getElementById("alignCenter").addEventListener("click", () => {
+    state.settings.align = "center";
+    saveSettings();
+    applyVisualSettings();
+    renderMinimap(getPalette());
+  });
+  document.getElementById("alignLeft").addEventListener("click", () => {
+    state.settings.align = "left";
+    saveSettings();
+    applyVisualSettings();
+    renderMinimap(getPalette());
+  });
+
+  function setZoom(z) {
+    state.zoom = Math.max(0.5, Math.min(2.6, Number(z.toFixed(2))));
+    document.getElementById("zoomLabel").textContent = `${Math.round(state.zoom * 100)}%`;
+    renderAll();
+  }
+
+  document.getElementById("zoomIn").addEventListener("click", () => setZoom(state.zoom + 0.2));
+  document.getElementById("zoomOut").addEventListener("click", () => setZoom(state.zoom - 0.2));
+  document.getElementById("zoomFit").addEventListener("click", () => {
+    const base = getBaseCellPx();
+    const availW = Math.max(120, viewportBox.clientWidth - 12);
+    const availH = Math.max(120, viewportBox.clientHeight - 12);
+    const fit = Math.min(1.0, Math.max(0.5, Math.min(availW / (state.cols * base), availH / (state.rows * base))));
+    setZoom(fit);
+    viewportBox.scrollLeft = 0;
+    viewportBox.scrollTop = 0;
+  });
+  document.getElementById("btnCenterView").addEventListener("click", () => {
+    centerViewportScroll();
+    renderMinimap(getPalette());
+  });
+  document.getElementById("btnNewBoard").addEventListener("click", () => { sfx.tap(); initBoard(false); });
+
+  const settingsModal = document.getElementById("settingsModal");
+  function syncSettingsFormFromState() {
+    const s = state.settings;
+    document.getElementById("optLang").value = s.lang;
+    document.getElementById("optTitle").value = s.title;
+    document.getElementById("optTheme").value = s.theme;
+    document.getElementById("optGoal").value = s.goal;
+    document.getElementById("optMetric").value = s.metric;
+    document.getElementById("optRadius").value = String(s.radius);
+    document.getElementById("optSplitCount").value = String(s.splitCount);
+    document.getElementById("optDuplicate").value = s.duplicate;
+    document.getElementById("optSplitLayout").value = s.splitLayout;
+    document.getElementById("optHpMax").value = String(s.hpMax);
+    document.getElementById("optMistakeMode").value = s.mistakeMode;
+    document.getElementById("optFlagProtect").value = s.flagProtect;
+    document.getElementById("optFlagStyle").value = s.flagStyle;
+    document.getElementById("optZeroFlood").value = s.zeroFlood;
+    document.getElementById("optSizePreset").value = s.sizePreset;
+    document.getElementById("optCustomW").value = String(s.customW);
+    document.getElementById("optCustomH").value = String(s.customH);
+    document.getElementById("optDensity").value = String(s.density);
+    document.getElementById("optSound").checked = !!s.sound;
+    document.getElementById("optRingGuide").checked = !!s.ringGuide;
+    document.getElementById("optLoupe").checked = !!s.loupe;
+    document.getElementById("optMinimap").checked = !!s.minimap;
+    document.getElementById("optShowLog").checked = !!s.showLog;
+    document.getElementById("optSafeChord").checked = !!s.safeChord;
+    document.getElementById("optDevXray").checked = !!state.devXray;
+    document.getElementById("optDevGod").checked = !!state.devGod;
+    refreshSecretUI();
+  }
+
+  ["optCustomW", "optCustomH", "optDensity"].forEach(id => {
+    document.getElementById(id).addEventListener("input", () => {
+      document.getElementById("optSizePreset").value = "custom";
+    });
+  });
+
+  function applyAbyssPreset(mode) {
+    if (!state.stage1Unlocked) return;
+    if (mode === "A") {
+      state.settings.metric = "manhattan";
+      state.settings.splitCount = 1;
+      state.settings.duplicate = "unique";
+      state.settings.hpMax = 1;
+    } else if (mode === "B") {
+      state.settings.metric = "manhattan";
+      state.settings.splitCount = 1;
+      state.settings.duplicate = "unique";
+      state.settings.hpMax = 1;
+      state.settings.mistakeMode = "ignore";
+      state.settings.flagProtect = "allow";
+      state.settings.goal = "flag";
+    } else if (mode === "C") {
+      state.settings.metric = "manhattan";
+      state.settings.splitCount = 1;
+      state.settings.duplicate = "unique";
+      state.settings.hpMax = 1;
+      state.settings.sizePreset = "custom";
+      state.settings.customW = 100;
+      state.settings.customH = 100;
+      state.settings.density = 35;
+      state.settings.ringGuide = false;
+      state.settings.loupe = true;
+      state.settings.minimap = true;
+    }
+    syncSettingsFormFromState();
+    saveSettings();
+    settingsModal.classList.remove("open");
+    applyVisualSettings();
+    initBoard(false);
+    addLog(`最難関プリセット ${mode} を適用しました。`);
+  }
+
+  document.getElementById("btnPresetAbyss1").addEventListener("click", () => applyAbyssPreset("A"));
+  document.getElementById("btnPresetAbyss2").addEventListener("click", () => applyAbyssPreset("B"));
+  document.getElementById("btnPresetAbyss3").addEventListener("click", () => applyAbyssPreset("C"));
+
+  document.getElementById("btnOpenSettings").addEventListener("click", () => {
+    syncSettingsFormFromState();
+    settingsModal.classList.add("open");
+  });
+  document.getElementById("closeSettings").addEventListener("click", () => settingsModal.classList.remove("open"));
+
+  document.getElementById("btnApplySettings").addEventListener("click", () => {
+    const prevTheme = state.settings.theme;
+    const nextTheme = document.getElementById("optTheme").value;
+
+    state.settings.lang = document.getElementById("optLang").value;
+    state.settings.title = document.getElementById("optTitle").value;
+    state.settings.theme = nextTheme;
+    const chosenGoal = document.getElementById("optGoal").value;
+    state.settings.goal = (chosenGoal === "classic" && !state.classicUnlocked) ? "clear" : chosenGoal;
+    state.settings.metric = document.getElementById("optMetric").value;
+    state.settings.radius = Number(document.getElementById("optRadius").value) || 1;
+    state.settings.splitCount = Number(document.getElementById("optSplitCount").value) || 4;
+    state.settings.duplicate = document.getElementById("optDuplicate").value;
+    state.settings.splitLayout = document.getElementById("optSplitLayout").value;
+    state.settings.hpMax = Math.max(1, Math.min(5, Number(document.getElementById("optHpMax").value) || 3));
+    state.settings.mistakeMode = document.getElementById("optMistakeMode").value;
+    state.settings.flagProtect = document.getElementById("optFlagProtect").value;
+    state.settings.flagStyle = document.getElementById("optFlagStyle").value;
+    state.settings.zeroFlood = document.getElementById("optZeroFlood").value;
+    state.settings.sizePreset = document.getElementById("optSizePreset").value;
+    state.settings.customW = Math.max(4, Math.min(100, Number(document.getElementById("optCustomW").value) || 12));
+    state.settings.customH = Math.max(4, Math.min(100, Number(document.getElementById("optCustomH").value) || 12));
+    state.settings.density = Math.max(5, Math.min(45, Number(document.getElementById("optDensity").value) || 16));
+    state.settings.sound = document.getElementById("optSound").checked;
+    state.settings.ringGuide = document.getElementById("optRingGuide").checked;
+    state.settings.loupe = document.getElementById("optLoupe").checked;
+    state.settings.minimap = document.getElementById("optMinimap").checked;
+    state.settings.showLog = document.getElementById("optShowLog").checked;
+    state.settings.safeChord = document.getElementById("optSafeChord").checked;
+
+    saveSettings();
+    settingsModal.classList.remove("open");
+    const finishApply = () => { applyVisualSettings(); initBoard(false); };
+    if (prevTheme !== nextTheme) playThemeCalibration(nextTheme, finishApply);
+    else finishApply();
+  });
+
+  const guideModal = document.getElementById("guideModal");
+  document.getElementById("btnOpenGuide").addEventListener("click", () => guideModal.classList.add("open"));
+  document.getElementById("closeGuide").addEventListener("click", () => guideModal.classList.remove("open"));
+
+  const grimoireModal = document.getElementById("grimoireModal");
+  document.getElementById("btnOpenGrimoire").addEventListener("click", () => grimoireModal.classList.add("open"));
+  document.getElementById("closeGrimoire").addEventListener("click", () => grimoireModal.classList.remove("open"));
+
+  function buildPostTemplate() {
+    const statusText = state.victory ? "クリア達成！" : (state.gameOver ? "ゲームオーバー…" : "プレイ中！");
+    return `${state.settings.title}（${state.cols}×${state.rows} / ${state.settings.splitCount}分割 / ${formatTime(state.elapsedSec)}）— ${statusText}`;
+  }
+
+  function syncPostShareUI() {
+    const area = document.getElementById("postTemplateArea");
+    const link = document.getElementById("btnBlueskyCompose");
+    if (!area || !link) return;
+    const text = buildPostTemplate();
+    area.value = text;
+    link.href = `https://bsky.app/intent/compose?text=${encodeURIComponent(text)}`;
+  }
+
+  const creditsModal = document.getElementById("creditsModal");
+  document.getElementById("btnOpenCredits").addEventListener("click", () => {
+    syncPostShareUI();
+    creditsModal.classList.add("open");
+  });
+  document.getElementById("closeCredits").addEventListener("click", () => creditsModal.classList.remove("open"));
+
+  document.getElementById("uiBomb5").addEventListener("click", () => {
+    hitSecretBomb(4, "クレジット最下部UI");
+  });
+
+  document.getElementById("btnRefreshPostText").addEventListener("click", () => {
+    syncPostShareUI();
+    addLog("ポスト文面を現在のプレイ状況で更新しました。");
+  });
+
+  document.getElementById("btnCopyPostText").addEventListener("click", () => {
+    const val = document.getElementById("postTemplateArea").value;
+    navigator.clipboard?.writeText(val).then(() => addLog("ポスト文面をコピーしました（Blueskyや各SNSに貼り付けて使えます）。"));
+  });
+
+  const slotsModal = document.getElementById("slotsModal");
+  document.getElementById("btnOpenSlots").addEventListener("click", () => { renderSlotsModal(); slotsModal.classList.add("open"); });
+  document.getElementById("closeSlots").addEventListener("click", () => slotsModal.classList.remove("open"));
+
+  document.getElementById("btnSaveFav").addEventListener("click", () => {
+    if (state.favs.length >= 5) {
+      addLog("お気に入りは最大5個までです。不要なものを削除してから保存してください。");
+      return;
+    }
+    const nameInput = document.getElementById("favNameInput");
+    const name = (nameInput.value || "").trim() || `プリセット #${state.favs.length + 1}`;
+    state.favs.push({ id: String(Date.now()), name, settings: { ...state.settings } });
+    try { localStorage.setItem(STORAGE_KEYS.favs, JSON.stringify(state.favs)); } catch (_) {}
+    nameInput.value = "";
+    addLog(`お気に入り「${name}」を保存しました。`);
+    renderSlotsModal();
+  });
+
+  document.getElementById("btnExportSaveFile").addEventListener("click", () => {
+    const bundle = {
+      app: "SPLIT_RING_SAVE_BUNDLE",
+      version: 4,
+      exportedAt: new Date().toISOString(),
+      currentGame: buildSnapshotPayload("現在の盤面"),
+      settings: state.settings,
+      creatorUnlocked: state.creatorUnlocked,
+      stage1Unlocked: state.stage1Unlocked,
+      classicUnlocked: state.classicUnlocked,
+      grimoireUnlocked: state.grimoireUnlocked,
+      bombCounts: state.bombCounts,
+      favs: state.favs,
+      saves: state.saves,
+      memo: document.getElementById("memoArea").value
+    };
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${state.settings.title.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_save.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    addLog("現在の盤面・スロット・設定・メモを含むセーブデータを .json で書き出しました。");
+  });
+
+  const importSaveInput = document.getElementById("importSaveInput");
+  document.getElementById("btnImportSaveFile").addEventListener("click", () => importSaveInput.click());
+  importSaveInput.addEventListener("change", e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || "{}"));
+        if (parsed.settings) {
+          state.settings = { ...defaultSettings(), ...parsed.settings };
+          saveSettings();
+        }
+        if (typeof parsed.creatorUnlocked === "boolean") {
+          state.creatorUnlocked = parsed.creatorUnlocked;
+          try { localStorage.setItem(STORAGE_KEYS.creator, state.creatorUnlocked ? "1" : "0"); } catch (_) {}
+        }
+        if (typeof parsed.stage1Unlocked === "boolean") {
+          state.stage1Unlocked = parsed.stage1Unlocked;
+          try { localStorage.setItem(STORAGE_KEYS.stage1, state.stage1Unlocked ? "1" : "0"); } catch (_) {}
+        }
+        if (typeof parsed.classicUnlocked === "boolean") {
+          state.classicUnlocked = parsed.classicUnlocked;
+          try { localStorage.setItem(STORAGE_KEYS.classic, state.classicUnlocked ? "1" : "0"); } catch (_) {}
+        }
+        if (typeof parsed.grimoireUnlocked === "boolean") {
+          state.grimoireUnlocked = parsed.grimoireUnlocked;
+          try { localStorage.setItem(STORAGE_KEYS.grimoire, state.grimoireUnlocked ? "1" : "0"); } catch (_) {}
+        }
+        if (Array.isArray(parsed.bombCounts) && parsed.bombCounts.length === 5) {
+          state.bombCounts = parsed.bombCounts.map(n => Math.max(0, Math.min(10, Number(n) || 0)));
+          persistBombCounts();
+        }
+        if (Array.isArray(parsed.favs)) {
+          state.favs = parsed.favs.slice(0, 5);
+          try { localStorage.setItem(STORAGE_KEYS.favs, JSON.stringify(state.favs)); } catch (_) {}
+        }
+        if (Array.isArray(parsed.saves) && parsed.saves.length === 3) {
+          state.saves = parsed.saves;
+          try { localStorage.setItem(STORAGE_KEYS.saves, JSON.stringify(state.saves)); } catch (_) {}
+        }
+        if (typeof parsed.memo === "string") {
+          document.getElementById("memoArea").value = parsed.memo;
+          try { localStorage.setItem(STORAGE_KEYS.memo, parsed.memo); } catch (_) {}
+          if (state.memoTab === "md") memoMdPreview.innerHTML = renderMarkdownLite(parsed.memo);
+        }
+
+        let boardOverwritten = false;
+        if (parsed.currentGame && typeof parsed.currentGame === "object") {
+          boardOverwritten = overwriteCurrentBoardFromSnapshot(parsed.currentGame, `JSON(${file.name})`);
+        }
+        if (!boardOverwritten) {
+          applyVisualSettings();
+          updateHud();
+          renderAll();
+        }
+        renderSlotsModal();
+        slotsModal.classList.remove("open");
+        addLog(`セーブファイル「${file.name}」を読み込みました${boardOverwritten ? "（現在の盤面も上書き完了）" : ""}。`);
+      } catch (_) {
+        addLog("セーブファイルの読み込みに失敗しました（対応した .json ファイルを選択してください）。");
+      }
+      importSaveInput.value = "";
+    };
+    reader.readAsText(file);
+  });
+
+  function renderSlotsModal() {
+    const favList = document.getElementById("favList");
+    favList.innerHTML = state.favs.length === 0
+      ? `<div style="font-size:0.7rem;color:var(--muted);padding:4px;">保存されたお気に入りはありません。</div>`
+      : state.favs.map((f, idx) => `
+        <div class="slot-row">
+          <div><strong>${escapeHtml(f.name)}</strong> <span style="color:var(--muted);">(${escapeHtml(f.settings.metric)} / ${f.settings.splitCount}分割 / HP:${f.settings.hpMax})</span></div>
+          <div style="display:flex;gap:4px;">
+            <button type="button" data-fav-load="${idx}">適用</button>
+            <button type="button" data-fav-del="${idx}">削除</button>
+          </div>
+        </div>
+      `).join("");
+
+    favList.querySelectorAll("[data-fav-load]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const fav = state.favs[Number(btn.getAttribute("data-fav-load"))];
+        if (!fav) return;
+        state.settings = { ...defaultSettings(), ...fav.settings };
+        saveSettings();
+        applyVisualSettings();
+        initBoard(false);
+        slotsModal.classList.remove("open");
+        addLog(`お気に入り「${fav.name}」を適用しました。`);
+      });
+    });
+
+    favList.querySelectorAll("[data-fav-del]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.favs.splice(Number(btn.getAttribute("data-fav-del")), 1);
+        try { localStorage.setItem(STORAGE_KEYS.favs, JSON.stringify(state.favs)); } catch (_) {}
+        renderSlotsModal();
+      });
+    });
+
+    const saveList = document.getElementById("saveList");
+    saveList.innerHTML = [0, 1, 2].map(slotIdx => {
+      const sv = state.saves[slotIdx];
+      const info = sv ? `${sv.cols}×${sv.rows} / HP:${sv.hp} / ${formatTime(sv.elapsedSec)} / ${sv.savedAt}` : "空きスロット";
+      return `
+        <div class="slot-row">
+          <div><strong>SLOT ${slotIdx + 1}:</strong> <span style="color:var(--muted);">${escapeHtml(info)}</span></div>
+          <div style="display:flex;gap:4px;">
+            <button type="button" data-save-write="${slotIdx}">セーブ</button>
+            <button type="button" data-save-load="${slotIdx}" ${sv ? "" : "disabled"}>上書きロード</button>
+            <button type="button" data-save-clear="${slotIdx}" ${sv ? "" : "disabled"}>消去</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    saveList.querySelectorAll("[data-save-write]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-save-write"));
+        const payload = buildSnapshotPayload(`SLOT ${idx + 1}`);
+        const nextSaves = state.saves.slice();
+        nextSaves[idx] = payload;
+        try {
+          localStorage.setItem(STORAGE_KEYS.saves, JSON.stringify(nextSaves));
+          state.saves = nextSaves;
+          addLog(`セーブ SLOT ${idx + 1} に保存しました。`);
+        } catch (_) {
+          addLog("保存容量の上限に達したためセーブできませんでした（既存枠を消去するか盤面サイズを小さくしてください）。");
+        }
+        renderSlotsModal();
+      });
+    });
+
+    saveList.querySelectorAll("[data-save-load]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-save-load"));
+        const sv = state.saves[idx];
+        if (!sv) return;
+        const ok = overwriteCurrentBoardFromSnapshot(sv, `SLOT ${idx + 1}`);
+        if (ok) {
+          sfx.tap();
+          slotsModal.classList.remove("open");
+        }
+      });
+    });
+
+    saveList.querySelectorAll("[data-save-clear]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.saves[Number(btn.getAttribute("data-save-clear"))] = null;
+        try { localStorage.setItem(STORAGE_KEYS.saves, JSON.stringify(state.saves)); } catch (_) {}
+        renderSlotsModal();
+      });
+    });
+  }
+
+  document.getElementById("btnCopyLog").addEventListener("click", () => {
+    navigator.clipboard?.writeText(state.logs.slice().reverse().join("\n")).then(() => addLog("アクションログをコピーしました。"));
+  });
+  document.getElementById("btnClearLog").addEventListener("click", () => { state.logs = []; renderLogs(); });
+
+  const memoArea = document.getElementById("memoArea");
+  const memoMdPreview = document.getElementById("memoMdPreview");
+  function renderMarkdownLite(md) {
+    return escapeHtml(md).split("\n").map(line => {
+      if (/^###\s+/.test(line)) return `<h4 style="margin:4px 0;">${line.replace(/^###\s+/, "")}</h4>`;
+      if (/^##\s+/.test(line)) return `<h3 style="margin:6px 0;">${line.replace(/^##\s+/, "")}</h3>`;
+      if (/^#\s+/.test(line)) return `<h2 style="margin:6px 0;">${line.replace(/^#\s+/, "")}</h2>`;
+      if (/^-\s+/.test(line)) return `<div>・${line.replace(/^-\s+/, "")}</div>`;
+      return `<div>${line.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>") || "&nbsp;"}</div>`;
+    }).join("");
+  }
+
+  function setMemoTab(tab) {
+    if (state.memoTab !== tab) {
+      state.memoSwitchedOnce = true;
+      if (state.stage1Unlocked && state.bombCounts[3] < 10) {
+        hitSecretBomb(3, "メモ帳タブ切替頓智");
+      }
+    }
+    state.memoTab = tab;
+    const isMd = tab === "md";
+    document.getElementById("tabMemoText").classList.toggle("active-toggle", !isMd);
+    document.getElementById("tabMemoMd").classList.toggle("active-toggle", isMd);
+    memoArea.classList.toggle("hidden", isMd);
+    memoMdPreview.classList.toggle("hidden", !isMd);
+    if (isMd) memoMdPreview.innerHTML = renderMarkdownLite(memoArea.value);
+  }
+
+  document.getElementById("tabMemoText").addEventListener("click", () => setMemoTab("text"));
+  document.getElementById("tabMemoMd").addEventListener("click", () => setMemoTab("md"));
+  memoArea.addEventListener("input", () => {
+    try { localStorage.setItem(STORAGE_KEYS.memo, memoArea.value); } catch (_) {}
+    if (state.memoTab === "md") memoMdPreview.innerHTML = renderMarkdownLite(memoArea.value);
+  });
+  document.getElementById("btnCopyMemo").addEventListener("click", () => {
+    navigator.clipboard?.writeText(memoArea.value).then(() => addLog("メモ内容をコピーしました。"));
+  });
+  document.getElementById("btnDownloadMemo").addEventListener("click", () => {
+    const isMd = state.memoTab === "md";
+    const ext = isMd ? "md" : "txt";
+    const blob = new Blob([memoArea.value], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${state.settings.title.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_memo.${ext}`;
+    a.click();
+    URL.revokeObjectURL(url);
+    addLog(`メモを .${ext} 形式で書き出しました。`);
+  });
+
+  setInterval(() => {
+    if (state.generated && !state.gameOver && !state.victory) {
+      state.elapsedSec += 1;
+      updateHud();
+    }
+  }, 1000);
+
+  loadPersistent();
+  applyVisualSettings();
+  initBoard(false);
+})();
+</script>
+</body>
+</html>
